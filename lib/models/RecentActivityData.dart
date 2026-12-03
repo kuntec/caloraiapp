@@ -130,6 +130,7 @@ class Activities {
     dynamic calories,
     Macros? macros,
     dynamic createdAt,
+    dynamic imageUrl,
   }) {
     _type = type;
     _id = id;
@@ -145,6 +146,7 @@ class Activities {
     _calories = calories;
     _macros = macros;
     _createdAt = createdAt;
+    _imageUrl  = imageUrl;
   }
 
   bool get isFood => type == 'food';
@@ -165,6 +167,7 @@ class Activities {
     _calories = json['calories'];
     _macros = json['macros'] != null ? Macros.fromJson(json['macros']) : null;
     _createdAt = json['createdAt'];
+    _imageUrl  = json['imageUrl'] ?? '';
   }
   dynamic _type;
   dynamic _id;
@@ -178,6 +181,7 @@ class Activities {
   dynamic _intensity;
   dynamic _durationMin;
   dynamic _calories;
+  dynamic _imageUrl;
   Macros? _macros;
   dynamic _createdAt;
   Activities copyWith({
@@ -226,6 +230,7 @@ class Activities {
   dynamic get calories => _calories;
   Macros? get macros => _macros;
   dynamic get createdAt => _createdAt;
+  dynamic get imageUrl  => _imageUrl;
 
   Map<String, dynamic> toJson() {
     final map = <String, dynamic>{};

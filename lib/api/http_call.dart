@@ -2,7 +2,12 @@ import 'dart:async';
 import 'dart:convert';
 import 'dart:io';
 //import 'package:connectivity_plus/connectivity_plus.dart';
+import 'package:firebase_auth/firebase_auth.dart';
+import 'package:flutter/material.dart';
 import 'package:http/http.dart' as http;
+import 'package:shared_preferences/shared_preferences.dart';
+import 'package:calorai/constants/app_globals.dart';
+import 'package:calorai/screens/authenticate/welcome_screen.dart';
 
 class HttpCall {
   final Duration _timeoutDuration = const Duration(seconds: 15);
@@ -90,11 +95,31 @@ class HttpCall {
 
   /// ✅ Handle response status codes
   http.Response _handleResponse(http.Response response) {
+    if (response.statusCode == 401) {
+      _handleUnauthorized();
+      throw Exception("Session expired. Please log in again.");
+    }
     if (response.statusCode >= 200 && response.statusCode < 300) {
       return response;
     } else {
       throw Exception(
           "HTTP Error: ${response.statusCode} → ${response.reasonPhrase}");
     }
+  }
+
+  /// Clears session and navigates to login screen — works without BuildContext
+  static void _handleUnauthorized() async {
+    try {
+      final prefs = await SharedPreferences.getInstance();
+      await prefs.clear();
+      await FirebaseAuth.instance.signOut();
+    } catch (_) {}
+
+    final context = navigatorKey.currentContext;
+    if (context == null) return;
+    Navigator.of(context).pushAndRemoveUntil(
+      MaterialPageRoute(builder: (_) => const WelcomeScreen()),
+      (route) => false,
+    );
   }
 }

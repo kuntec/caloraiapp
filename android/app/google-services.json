@@ -22,6 +22,14 @@
           }
         },
         {
+          "client_id": "82830612690-b7i17ivdkl8e6gel9cacnktppovm7738.apps.googleusercontent.com",
+          "client_type": 1,
+          "android_info": {
+            "package_name": "app.calorai.calorai",
+            "certificate_hash": "0846864896d85d52a62c6357f67f4b1b889de353"
+          }
+        },
+        {
           "client_id": "82830612690-v93fv8q309vtjadd8iobvtghcig3ti6k.apps.googleusercontent.com",
           "client_type": 1,
           "android_info": {

@@ -1,7 +1,8 @@
 import 'package:calorai/constants/constants.dart';
-import 'package:calorai/screens/splash_screen.dart';
+import 'package:calorai/screens/v3/v3_splash_screen.dart';
 import 'package:flutter/material.dart';
 import 'package:fluttertoast/fluttertoast.dart';
+import 'package:purchases_flutter/purchases_flutter.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 class MyUtility {
@@ -79,7 +80,7 @@ class MyUtility {
       toastLength: Toast.LENGTH_SHORT,
       gravity: ToastGravity.BOTTOM,
       timeInSecForIosWeb: 1,
-      backgroundColor: Colors.red,
+      backgroundColor: primaryOrangeDark,
       textColor: Colors.white,
       fontSize: 16.0,
     );
@@ -210,10 +211,10 @@ class MyUtility {
   }
 
   static logout(context) async {
-    // TODO: clear token/session + navigate to auth screen
+    try { await Purchases.logOut(); } catch (_) {}
     SharedPreferences preferences = await SharedPreferences.getInstance();
-    preferences.clear();
-    MyUtility.removePage(context, SplashScreen());
+    await preferences.clear();
+    MyUtility.removePage(context, V3SplashScreen());
   }
 
   // dialog
