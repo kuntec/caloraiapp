@@ -9,6 +9,7 @@ import 'package:http/http.dart' as http;
 import 'package:calorai/api/api_resources.dart';
 import 'package:calorai/screens/v3/core/v3_theme.dart';
 import 'package:calorai/services/analytics_service.dart';
+import 'package:calorai/services/challenge_tracker.dart';
 
 // ─────────────────────────────────────────────────────────────────────────────
 // Data models
@@ -364,6 +365,7 @@ class _V3AiMealLoggerScreenState extends State<V3AiMealLoggerScreen> {
         card.logged = true;
         _isSending = false;
       });
+      ChallengeTracker.onFoodLogged();
       widget.onLogged?.call();
       ScaffoldMessenger.of(context).showSnackBar(
         SnackBar(

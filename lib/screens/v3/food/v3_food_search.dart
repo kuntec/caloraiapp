@@ -8,6 +8,7 @@ import 'package:calorai/l10n/app_localizations.dart';
 import 'package:http/http.dart' as http;
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:calorai/screens/v3/food/v3_manual_food_entry.dart';
+import 'package:calorai/services/challenge_tracker.dart';
 
 // ─────────────────────────────────────────────────────────────────────────────
 // Food Search Screen
@@ -370,6 +371,7 @@ class _FoodDetailSheetState extends State<_FoodDetailSheet> {
         body: body,
       ).timeout(const Duration(seconds: 10));
       if (res.statusCode == 201 || res.statusCode == 200) {
+        ChallengeTracker.onFoodLogged();
         widget.onLogged();
       } else {
         String errMsg = '${res.statusCode}: ${res.body}';

@@ -10,6 +10,7 @@ import 'package:http/http.dart' as http;
 import 'package:http_parser/http_parser.dart';
 import 'package:image_picker/image_picker.dart';
 import 'package:shared_preferences/shared_preferences.dart';
+import 'package:calorai/services/challenge_tracker.dart';
 
 // ─────────────────────────────────────────────────────────────────────────────
 // Create Custom Meal Screen
@@ -195,6 +196,7 @@ class _V3CreateMealScreenState extends State<V3CreateMealScreen> {
       ).timeout(const Duration(seconds: 10));
 
       if (logRes.statusCode == 201 || logRes.statusCode == 200) {
+        ChallengeTracker.onFoodLogged();
         widget.onLogged?.call();
         if (mounted) Navigator.pop(context);
         if (mounted) ScaffoldMessenger.of(context).showSnackBar(

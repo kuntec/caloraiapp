@@ -7,6 +7,7 @@ import 'package:flutter/material.dart';
 import 'package:calorai/l10n/app_localizations.dart';
 import 'package:http/http.dart' as http;
 import 'package:shared_preferences/shared_preferences.dart';
+import 'package:calorai/services/challenge_tracker.dart';
 
 class V3RestaurantMenuScreen extends StatefulWidget {
   final V3Restaurant restaurant;
@@ -302,6 +303,7 @@ class _MenuItemSheetState extends State<_MenuItemSheet> {
         body: body,
       ).timeout(const Duration(seconds: 10));
       if (res.statusCode == 201 || res.statusCode == 200) {
+        ChallengeTracker.onFoodLogged();
         widget.onLogged();
       } else {
         if (mounted) ScaffoldMessenger.of(context).showSnackBar(

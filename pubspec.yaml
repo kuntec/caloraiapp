@@ -2,7 +2,7 @@ name: calorai
 description: "Calor AI"
 publish_to: 'none'
 
-version: 1.0.12+18
+version: 1.0.13+19
 
 environment:
   sdk: ^3.6.0
@@ -16,6 +16,7 @@ dependencies:
   cupertino_icons: ^1.0.8
   google_fonts: ^8.1.0
   http: ^1.4.0
+  http_parser: ^4.0.2
   fluttertoast: ^8.2.12
   shared_preferences: ^2.5.4
   flutter_secure_storage: ^10.0.0
@@ -40,11 +41,17 @@ dependencies:
   upgrader: ^13.7.0
   package_info_plus: ^8.1.3
   fl_chart: ^0.69.0
+  mobile_scanner: ^6.0.4
+  record: 5.0.0
+  path_provider: ^2.1.4
 
 dev_dependencies:
   flutter_test:
     sdk: flutter
   flutter_lints: ^5.0.0
+
+dependency_overrides:
+  record_linux: ^1.2.0
 
 flutter_launcher_icons:
   android: true
@@ -59,6 +66,7 @@ flutter_native_splash:
   image_dark: assets/images/logo-new.png
   android: true
   ios: true
+
 
 flutter:
 

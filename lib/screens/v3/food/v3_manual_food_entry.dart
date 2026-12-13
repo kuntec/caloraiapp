@@ -6,6 +6,7 @@ import 'package:flutter/services.dart';
 import 'package:http/http.dart' as http;
 import 'package:intl/intl.dart';
 import 'package:shared_preferences/shared_preferences.dart';
+import 'package:calorai/services/challenge_tracker.dart';
 
 // ─────────────────────────────────────────────────────────────────────────────
 // Manual Food Entry Screen  (Mode A — log directly)
@@ -132,6 +133,7 @@ class _V3ManualFoodEntryScreenState extends State<V3ManualFoodEntryScreen> {
       ).timeout(const Duration(seconds: 10));
 
       if (logRes.statusCode == 201 || logRes.statusCode == 200) {
+        ChallengeTracker.onFoodLogged();
         widget.onLogged?.call();
         if (mounted) {
           Navigator.pop(context);

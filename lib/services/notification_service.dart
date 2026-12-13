@@ -39,7 +39,6 @@ class NotificationService {
       requestSoundPermission: false,
     );
 
-    // FIX 1: initialize() now requires named param 'settings:' in v20+
     await _plugin.initialize(
       settings: const InitializationSettings(
         android: androidSettings,
@@ -48,17 +47,38 @@ class NotificationService {
     );
   }
 
+  /// Request notification permissions from the OS.
+  /// iOS: shows the system dialog on the very first call; subsequent calls
+  /// return the existing status without showing a dialog again.
+  /// Android 13+: requests POST_NOTIFICATIONS permission.
   static Future<bool> requestPermissions() async {
-    // FIX 2: DarwinFlutterLocalNotificationsPlugin does NOT exist in v22
-    // The correct class is still IOSFlutterLocalNotificationsPlugin
+    bool granted = false;
+
+    // iOS / macOS
     final ios = _plugin.resolvePlatformSpecificImplementation<
         IOSFlutterLocalNotificationsPlugin>();
-    final granted = await ios?.requestPermissions(
-      alert: true,
-      badge: true,
-      sound: true,
-    );
-    return granted ?? false;
+    if (ios != null) {
+      final iosGranted = await ios.requestPermissions(
+        alert: true,
+        badge: true,
+        sound: true,
+      );
+      granted = iosGranted ?? false;
+    }
+
+    // Android 13+ (API 33+) — no-op on older versions
+    try {
+      final android = _plugin.resolvePlatformSpecificImplementation<
+          AndroidFlutterLocalNotificationsPlugin>();
+      if (android != null) {
+        final androidGranted = await android.requestNotificationsPermission();
+        granted = androidGranted ?? true;
+      }
+    } catch (_) {
+      // requestNotificationsPermission may not exist on older flutter_local_notifications builds
+    }
+
+    return granted;
   }
 
   static Future<void> scheduleAllReminders() async {
@@ -78,7 +98,6 @@ class NotificationService {
         minute: 0,
       );
     } else {
-      // FIX 3: cancel() now requires named param 'id:' in v20+
       await _plugin.cancel(id: breakfastId);
     }
 

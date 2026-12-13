@@ -1,8 +1,11 @@
 import 'package:calorai/api/api_call.dart';
 import 'package:calorai/constants/utility.dart';
 import 'package:calorai/models/UserRegisterData.dart';
+import 'package:calorai/screens/v3/bmi/v3_bmi_screen.dart';
+import 'package:calorai/screens/v3/workout/v3_workout_generator.dart';
+import 'package:calorai/screens/v3/report/v3_weekly_report_screen.dart';
+import 'package:calorai/screens/v3/challenges/v3_challenges_screen.dart';
 import 'package:calorai/screens/v3/setting_screen.dart';
-import 'package:calorai/screens/v3/v3_splash_screen.dart';
 import 'package:calorai/screens/v3/v3_splash_screen.dart';
 import 'package:calorai/widgets/editable_round_image.dart';
 import 'package:firebase_auth/firebase_auth.dart';
@@ -42,6 +45,10 @@ class _ProfileScreenState extends State<ProfileScreen> {
   int _planDurationWeeks = 8;
   int _mealsPerDay = 3;
 
+  // For BMI screen pre-fill
+  String? _gender;
+  DateTime? _dateOfBirth;
+
   bool _saving = false;
   bool _loading = true;
 
@@ -70,6 +77,12 @@ class _ProfileScreenState extends State<ProfileScreen> {
                 data.user?.email?.toString() ?? prefs.getString("email") ?? '';
             _heightCtrl.text = p.heightCm?.toString() ?? '';
             _weightCtrl.text = p.weightKg?.toString() ?? '';
+            _gender = p.gender?.toString();
+            try {
+              if (p.dateOfBirth != null) {
+                _dateOfBirth = DateTime.parse(p.dateOfBirth.toString());
+              }
+            } catch (_) {}
 
             const validGoals = [
               'weight_loss',
@@ -419,6 +432,231 @@ class _ProfileScreenState extends State<ProfileScreen> {
                                 .toList(),
                           ),
                         ],
+                      ),
+                    ),
+
+                    const SizedBox(height: 20),
+
+                    // ── BMI Calculator entry ─────────────────────────────
+                    _SectionLabel(label: 'HEALTH TOOLS'),
+                    const SizedBox(height: 8),
+                    GestureDetector(
+                      onTap: () {
+                        // Calculate age from dateOfBirth
+                        int? age;
+                        if (_dateOfBirth != null) {
+                          final now = DateTime.now();
+                          age = now.year - _dateOfBirth!.year;
+                          if (now.month < _dateOfBirth!.month ||
+                              (now.month == _dateOfBirth!.month &&
+                                  now.day < _dateOfBirth!.day)) {
+                            age--;
+                          }
+                        }
+                        Navigator.push(
+                          context,
+                          MaterialPageRoute(
+                            builder: (_) => V3BmiScreen(
+                              initialHeightCm:
+                                  double.tryParse(_heightCtrl.text),
+                              initialWeightKg:
+                                  double.tryParse(_weightCtrl.text),
+                              initialAge: age,
+                              initialGender: _gender,
+                            ),
+                          ),
+                        );
+                      },
+                      child: _Card(
+                        child: Row(
+                          children: [
+                            Container(
+                              padding: const EdgeInsets.all(10),
+                              decoration: BoxDecoration(
+                                color: const Color(0xFFE6F4EE),
+                                borderRadius: BorderRadius.circular(12),
+                              ),
+                              child: const Icon(
+                                Icons.monitor_weight_outlined,
+                                color: _green,
+                                size: 22,
+                              ),
+                            ),
+                            const SizedBox(width: 14),
+                            const Expanded(
+                              child: Column(
+                                crossAxisAlignment: CrossAxisAlignment.start,
+                                children: [
+                                  Text(
+                                    'BMI Calculator',
+                                    style: TextStyle(
+                                      fontWeight: FontWeight.w700,
+                                      color: _ink,
+                                      fontSize: 15,
+                                    ),
+                                  ),
+                                  SizedBox(height: 2),
+                                  Text(
+                                    'Body mass index & sleep calorie burn',
+                                    style: TextStyle(
+                                        fontSize: 12, color: _muted),
+                                  ),
+                                ],
+                              ),
+                            ),
+                            const Icon(Icons.chevron_right_rounded,
+                                color: _muted),
+                          ],
+                        ),
+                      ),
+                    ),
+
+                    const SizedBox(height: 10),
+
+                    // ── Workout Generator entry ──────────────────────────
+                    GestureDetector(
+                      onTap: () => Navigator.push(
+                        context,
+                        MaterialPageRoute(
+                          builder: (_) => const V3WorkoutGeneratorScreen(),
+                        ),
+                      ),
+                      child: _Card(
+                        child: Row(
+                          children: [
+                            Container(
+                              padding: const EdgeInsets.all(10),
+                              decoration: BoxDecoration(
+                                color: const Color(0xFF6366F1).withValues(alpha: 0.1),
+                                borderRadius: BorderRadius.circular(12),
+                              ),
+                              child: const Icon(
+                                Icons.fitness_center_rounded,
+                                color: Color(0xFF6366F1),
+                                size: 22,
+                              ),
+                            ),
+                            const SizedBox(width: 14),
+                            const Expanded(
+                              child: Column(
+                                crossAxisAlignment: CrossAxisAlignment.start,
+                                children: [
+                                  Text(
+                                    'Workout Generator',
+                                    style: TextStyle(
+                                      fontWeight: FontWeight.w700,
+                                      color: _ink,
+                                      fontSize: 15,
+                                    ),
+                                  ),
+                                  SizedBox(height: 2),
+                                  Text(
+                                    'AI-generated weekly workout plan',
+                                    style: TextStyle(fontSize: 12, color: _muted),
+                                  ),
+                                ],
+                              ),
+                            ),
+                            const Icon(Icons.chevron_right_rounded, color: _muted),
+                          ],
+                        ),
+                      ),
+                    ),
+
+
+                    const SizedBox(height: 10),
+
+                    // ── Weekly Report entry ──────────────────────────────
+                    GestureDetector(
+                      onTap: () => Navigator.push(
+                        context,
+                        MaterialPageRoute(
+                          builder: (_) => const V3WeeklyReportScreen(),
+                        ),
+                      ),
+                      child: _Card(
+                        child: Row(
+                          children: [
+                            Container(
+                              padding: const EdgeInsets.all(10),
+                              decoration: BoxDecoration(
+                                color: const Color(0xFF059669).withValues(alpha: 0.1),
+                                borderRadius: BorderRadius.circular(12),
+                              ),
+                              child: const Icon(
+                                Icons.bar_chart_rounded,
+                                color: Color(0xFF059669),
+                                size: 22,
+                              ),
+                            ),
+                            const SizedBox(width: 14),
+                            const Expanded(
+                              child: Column(
+                                crossAxisAlignment: CrossAxisAlignment.start,
+                                children: [
+                                  Text(
+                                    'AI Weekly Report',
+                                    style: TextStyle(
+                                      fontWeight: FontWeight.w700,
+                                      color: _ink,
+                                      fontSize: 15,
+                                    ),
+                                  ),
+                                  SizedBox(height: 2),
+                                  Text(
+                                    'AI-powered nutrition insights',
+                                    style: TextStyle(fontSize: 12, color: _muted),
+                                  ),
+                                ],
+                              ),
+                            ),
+                            const Icon(Icons.chevron_right_rounded, color: _muted),
+                          ],
+                        ),
+                      ),
+                    ),
+
+
+                    const SizedBox(height: 10),
+
+                    // ── Social Challenges ─────────────────────────────────
+                    GestureDetector(
+                      onTap: () => Navigator.push(context, MaterialPageRoute(builder: (_) => const V3ChallengesScreen())),
+                      child: _Card(
+                        child: Row(
+                          children: [
+                            Container(
+                              padding: const EdgeInsets.all(10),
+                              decoration: BoxDecoration(
+                                color: const Color(0xFF1E3A5F),
+                                borderRadius: BorderRadius.circular(12),
+                              ),
+                              child: const Icon(Icons.emoji_events_rounded, color: Color(0xFF60A5FA), size: 22),
+                            ),
+                            const SizedBox(width: 14),
+                            const Expanded(
+                              child: Column(
+                                crossAxisAlignment: CrossAxisAlignment.start,
+                                children: [
+                                  Text(
+                                    'Social Challenges',
+                                    style: TextStyle(
+                                      fontWeight: FontWeight.w700,
+                                      color: _ink,
+                                      fontSize: 15,
+                                    ),
+                                  ),
+                                  SizedBox(height: 2),
+                                  Text(
+                                    'Compete with friends on fitness goals',
+                                    style: TextStyle(fontSize: 12, color: _muted),
+                                  ),
+                                ],
+                              ),
+                            ),
+                            const Icon(Icons.chevron_right_rounded, color: _muted),
+                          ],
+                        ),
                       ),
                     ),
 

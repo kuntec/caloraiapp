@@ -1,4 +1,6 @@
 import 'package:calorai/models/RecentActivityData.dart';
+import 'package:calorai/screens/v3/report/v3_weekly_report_screen.dart';
+import 'package:calorai/screens/v3/challenges/v3_challenges_screen.dart';
 import 'package:calorai/screens/v3/v3_all_activities_screen.dart';
 import 'package:calorai/screens/v3/v3_weekly_progress_screen.dart';
 import 'package:intl/intl.dart';
@@ -75,6 +77,10 @@ class V3HomeScreenState extends State<V3HomeScreen> {
                   ),
                   const SizedBox(height: 10),
                   _mealPlanBanner(),
+                  const SizedBox(height: 8),
+                  _weeklyReportBanner(),
+                  const SizedBox(height: 8),
+                  _challengesBanner(),
                   const SizedBox(height: 7),
                   _sectionHeader(AppLocalizations.of(context).weeklyProgress, AppLocalizations.of(context).viewAll,
                       () => Navigator.push(context, MaterialPageRoute(builder: (_) => V3WeeklyProgressScreen(calorieGoal: _ctrl.calorieGoal))),
@@ -275,6 +281,87 @@ class V3HomeScreenState extends State<V3HomeScreen> {
                 ),
               ],
             ),
+          ),
+        ),
+      );
+
+  // ── Weekly Report Banner ──────────────────────────────────────────────────
+  Widget _weeklyReportBanner() => GestureDetector(
+        onTap: () => Navigator.push(context, MaterialPageRoute(builder: (_) => const V3WeeklyReportScreen())),
+        child: Container(
+          decoration: BoxDecoration(
+            gradient: const LinearGradient(
+              colors: [Color(0xFF004D2C), Color(0xFF006B3D)],
+              begin: Alignment.centerLeft,
+              end: Alignment.centerRight,
+            ),
+            borderRadius: BorderRadius.circular(14),
+          ),
+          padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 14),
+          child: Row(
+            children: [
+              Container(
+                padding: const EdgeInsets.all(8),
+                decoration: BoxDecoration(
+                  color: Colors.white.withValues(alpha: 0.15),
+                  borderRadius: BorderRadius.circular(10),
+                ),
+                child: const Icon(Icons.bar_chart_rounded, color: Colors.white, size: 20),
+              ),
+              const SizedBox(width: 12),
+              const Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text('AI Weekly Report', style: TextStyle(color: Colors.white, fontWeight: FontWeight.w700, fontSize: 14)),
+                    SizedBox(height: 2),
+                    Text('See your nutrition insights', style: TextStyle(color: Colors.white70, fontSize: 12)),
+                  ],
+                ),
+              ),
+              const Icon(Icons.arrow_forward_ios_rounded, color: Colors.white70, size: 14),
+            ],
+          ),
+        ),
+      );
+
+
+  // ── Challenges Banner ──────────────────────────────────────────────────────
+  Widget _challengesBanner() => GestureDetector(
+        onTap: () => Navigator.push(context, MaterialPageRoute(builder: (_) => const V3ChallengesScreen())),
+        child: Container(
+          decoration: BoxDecoration(
+            gradient: const LinearGradient(
+              colors: [Color(0xFF1E3A5F), Color(0xFF1E4976)],
+              begin: Alignment.centerLeft,
+              end: Alignment.centerRight,
+            ),
+            borderRadius: BorderRadius.circular(14),
+          ),
+          padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 14),
+          child: Row(
+            children: [
+              Container(
+                padding: const EdgeInsets.all(8),
+                decoration: BoxDecoration(
+                  color: Colors.white.withValues(alpha: 0.15),
+                  borderRadius: BorderRadius.circular(10),
+                ),
+                child: const Icon(Icons.emoji_events_rounded, color: Colors.white, size: 20),
+              ),
+              const SizedBox(width: 12),
+              const Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text('Social Challenges', style: TextStyle(color: Colors.white, fontWeight: FontWeight.bold, fontSize: 14)),
+                    SizedBox(height: 2),
+                    Text('Compete with friends on steps, workouts & more', style: TextStyle(color: Colors.white70, fontSize: 12)),
+                  ],
+                ),
+              ),
+              const Icon(Icons.arrow_forward_ios_rounded, color: Colors.white54, size: 14),
+            ],
           ),
         ),
       );

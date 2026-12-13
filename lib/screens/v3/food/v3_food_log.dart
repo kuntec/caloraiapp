@@ -7,6 +7,8 @@ import 'package:calorai/screens/v3/food/v3_food_search.dart';
 import 'package:calorai/screens/v3/food/v3_restaurant_list.dart';
 import 'package:calorai/screens/v3/food/v3_create_meal.dart';
 import 'package:calorai/screens/v3/food/v3_ai_meal_logger.dart';
+import 'package:calorai/screens/v3/food/v3_barcode_scan_screen.dart';
+import 'package:calorai/screens/v3/food/v3_voice_log_screen.dart';
 import 'package:calorai/screens/v3/models/v3_food_models.dart';
 import 'package:flutter/material.dart';
 import 'package:calorai/l10n/app_localizations.dart';
@@ -393,6 +395,19 @@ class _AddFoodSheet extends StatelessWidget {
           ),
           const SizedBox(height: 12),
           _SheetOption(
+            icon: Icons.mic_rounded,
+            color: const Color(0xFF0EA5E9),
+            title: 'Voice Log',
+            subtitle: 'Say what you ate — AI detects calories instantly',
+            onTap: () {
+              Navigator.pop(context);
+              Navigator.push(context, MaterialPageRoute(
+                builder: (_) => V3VoiceLogScreen(mealType: mealType, date: dateStr, onLogged: onLogged),
+              ));
+            },
+          ),
+          const SizedBox(height: 12),
+          _SheetOption(
             icon: Icons.store_rounded,
             color: const Color(0xFF243C85),
             title: AppLocalizations.of(context).restaurant,
@@ -414,6 +429,19 @@ class _AddFoodSheet extends StatelessWidget {
               Navigator.pop(context);
               Navigator.push(context, MaterialPageRoute(
                 builder: (_) => V3FoodSearchScreen(mealType: mealType, date: dateStr, onLogged: onLogged),
+              ));
+            },
+          ),
+          const SizedBox(height: 12),
+          _SheetOption(
+            icon: Icons.qr_code_scanner_rounded,
+            color: const Color(0xFFE67E22),
+            title: 'Barcode Scanner',
+            subtitle: 'Scan a product barcode to log nutrition instantly',
+            onTap: () {
+              Navigator.pop(context);
+              Navigator.push(context, MaterialPageRoute(
+                builder: (_) => V3BarcodeScanScreen(mealType: mealType, date: dateStr, onLogged: onLogged),
               ));
             },
           ),

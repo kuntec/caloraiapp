@@ -1,6 +1,4 @@
 class APIResource {
-//  static const String BASE_URL = "http://192.168.70.227:8080/api/";
-//  static const String BASE_URL = "https://calroai-backend.vercel.app/api/";
   static const String BASE_URL =
       "https://calroai-backend-production.up.railway.app/api/";
 
@@ -61,4 +59,27 @@ class APIResource {
 
   // ── AI Meal Logger ────────────────────────────────────────────────────────
   static const String AI_PARSE_MEAL = "${BASE_URL}ai/parse-meal";
+
+  // ── Voice Food Log ────────────────────────────────────────────────────────
+  static const String VOICE_FOOD_LOG = "${BASE_URL}voice-food-log/analyze";
+
+  // ── Workout Generator ─────────────────────────────────────────────────────
+  static const String WORKOUT_GENERATOR_GENERATE =
+      "${BASE_URL}workout-generator/generate";
+  static const String WORKOUT_GENERATOR_MY_PLAN =
+      "${BASE_URL}workout-generator/my-plan";
+
+  // ── Weekly Report ─────────────────────────────────────────────────────────────
+  static const String WEEKLY_REPORT_THIS_WEEK =
+      "${BASE_URL}weekly-report/this-week";
+  static const String WEEKLY_REPORT_GENERATE =
+      "${BASE_URL}weekly-report/generate";
+  // ── Challenges ───────────────────────────────────────────────────────────────
+  static const String CHALLENGES_LIST       = "${BASE_URL}challenges";
+  static const String CHALLENGES_MY         = "${BASE_URL}challenges/my";
+  static const String CHALLENGES_JOIN_CODE  = "${BASE_URL}challenges/join-code";
+  static const String CHALLENGES_START      = "${BASE_URL}challenges";      // POST /:challengeId/start
+  static const String CHALLENGES_LEADERBOARD= "${BASE_URL}challenges/leaderboard"; // GET /:groupCode
+  static const String CHALLENGES_PROGRESS   = "${BASE_URL}challenges";      // PATCH /:challengeId/progress
+
 }

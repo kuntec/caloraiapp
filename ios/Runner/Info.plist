@@ -53,6 +53,8 @@
 		<string>CalorAI does not save any data to Apple Health. This permission is required by the HealthKit framework.</string>
 		<key>NSPhotoLibraryUsageDescription</key>
 		<string>CalorAI accesses your photo library so you can select existing meal photos for AI-powered calorie and macro analysis.</string>
+		<key>NSMicrophoneUsageDescription</key>
+        <string>CalorAI needs microphone access to record your voice for food logging.</string>
 		<key>UIApplicationSupportsIndirectInputEvents</key>
 		<true/>
 		<key>UILaunchStoryboardName</key>

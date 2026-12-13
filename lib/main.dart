@@ -29,6 +29,11 @@ void main() async {
   await GoogleSignIn.instance.initialize(serverClientId: _clientId);
   await _configureRevenueCat();
   await NotificationService.init();
+  // Request notification permission from the OS.
+  // On iOS: shows the system dialog the very first time; subsequent launches
+  // return the existing grant/deny status without showing a dialog again.
+  // On Android 13+: requests POST_NOTIFICATIONS permission.
+  await NotificationService.requestPermissions();
   await NotificationService.scheduleAllReminders();
   await loadSavedLocale(); // restore user's language choice
 

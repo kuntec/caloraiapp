@@ -7,6 +7,7 @@ import 'package:calorai/services/steps_service.dart';
 import 'package:flutter/material.dart';
 import 'package:intl/intl.dart';
 import 'package:shared_preferences/shared_preferences.dart';
+import 'package:calorai/services/challenge_tracker.dart';
 
 class V3HomeController extends ChangeNotifier {
   // ── Date ──────────────────────────────────────────────────────────────────
@@ -155,6 +156,7 @@ class V3HomeController extends ChangeNotifier {
     final newVal = (waterMl + delta).clamp(0, waterGoalMl * 2);
     waterMl = newVal;
     notifyListeners();
+    if (delta > 0) ChallengeTracker.onWaterChanged(newVal);
     try {
       final token = await _token();
       await _api.updateWaterIntake(newVal, token, _fmt(selectedDate));
@@ -203,6 +205,7 @@ class V3HomeController extends ChangeNotifier {
       if (s > 0) {
         stepsCount = s;
         notifyListeners();
+        if (date.year == today.year && date.month == today.month && date.day == today.day) ChallengeTracker.onStepsSynced(s);
       }
 
       final isDateToday = date.year == today.year &&
