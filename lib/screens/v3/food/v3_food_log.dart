@@ -1,6 +1,7 @@
 import 'dart:convert';
 import 'package:calorai/api/api_resources.dart';
 import 'package:calorai/constants/subscription_guard.dart';
+import 'package:calorai/screens/v3/widgets/pro_lock.dart';
 import 'package:calorai/services/analytics_service.dart';
 import 'package:calorai/screens/v3/core/v3_theme.dart';
 import 'package:calorai/screens/v3/food/v3_food_search.dart';
@@ -11,6 +12,7 @@ import 'package:calorai/screens/v3/food/v3_barcode_scan_screen.dart';
 import 'package:calorai/screens/v3/food/v3_voice_log_screen.dart';
 import 'package:calorai/screens/v3/models/v3_food_models.dart';
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:calorai/l10n/app_localizations.dart';
 import 'package:http/http.dart' as http;
 import 'package:intl/intl.dart';
@@ -270,6 +272,7 @@ class _MealSection extends StatelessWidget {
                     ],
                   ),
                   const Spacer(),
+                  const ProLockInline(),
                   GestureDetector(
                     onTap: onAdd,
                     child: Container(
@@ -312,7 +315,10 @@ class _FoodLogTile extends StatelessWidget {
         padding: const EdgeInsets.only(right: 20),
         child: const Icon(Icons.delete_outline_rounded, color: v3Red),
       ),
-      onDismissed: (_) => onDelete(log.id),
+      onDismissed: (_) {
+        HapticFeedback.mediumImpact();
+        onDelete(log.id);
+      },
       child: Padding(
         padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 10),
         child: Row(

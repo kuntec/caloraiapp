@@ -1,3 +1,5 @@
+import 'package:calorai/screens/v3/onboarding/flow/plan_sync.dart';
+import 'package:calorai/screens/v3/onboarding/flow/profile_mapping.dart';
 import 'dart:convert';
 
 import 'package:calorai/api/api_call.dart';
@@ -40,7 +42,9 @@ class V3HomeController extends ChangeNotifier {
   final _steps = StepsService();
 
   // ── Cache keys ────────────────────────────────────────────────────────────
-  static const _kCalorieGoal    = 'cache_calorie_goal';
+  /// The account's daily calorie target, cached (also read by the Kalo chat).
+  static const calorieGoalCacheKey = 'cache_calorie_goal';
+  static const _kCalorieGoal    = calorieGoalCacheKey;
   static const _kMetricsPrefix  = 'cache_metrics_';
   static const _kActivityPrefix = 'cache_activity_';
 
@@ -291,7 +295,22 @@ class V3HomeController extends ChangeNotifier {
     try {
       final token = await _token();
       final userData = await _api.getMe(token);
-      final target = userData.user?.dailyTargets?.targetCalories;
+      var target = userData.user?.dailyTargets?.targetCalories;
+      // An account that still has the server's fixed default, but a plan was
+      // worked out at sign-up on this phone: send the plan, so the dashboard
+      // and the plan the user saw agree (also fixes accounts made earlier).
+      final prefsForPlan = await SharedPreferences.getInstance();
+      final planKcal = prefsForPlan.getInt(kPlanCalories);
+      if (shouldPushPlanTargets(userData.user?.dailyTargets, planKcal)) {
+        final ok = await _api.updateDailyTargets(
+          token: token,
+          calories: planKcal!,
+          proteinG: prefsForPlan.getInt(kPlanProtein) ?? 100,
+          carbsG: prefsForPlan.getInt(kPlanCarbs) ?? 250,
+          fatsG: prefsForPlan.getInt(kPlanFat) ?? 70,
+        );
+        if (ok) target = planKcal;
+      }
       if (target != null) {
         calorieGoal = (target as num).round();
         // Cache the goal so it's available immediately on next launch

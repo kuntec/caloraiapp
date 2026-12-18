@@ -44,6 +44,7 @@ dependencies:
   mobile_scanner: ^6.0.4
   record: 5.0.0
   path_provider: ^2.1.4
+  lottie: ^3.3.3
 
 dev_dependencies:
   flutter_test:
@@ -77,6 +78,7 @@ flutter:
   assets:
      - assets/images/
      - assets/images/logo.png
+     - assets/animations/
 
   fonts:
     - family: QBOne

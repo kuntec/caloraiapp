@@ -498,12 +498,15 @@ class WeightGoal {
   WeightGoal({
     bool? isAchieved,
     WeeklyProgress? weeklyProgress,
+    dynamic targetWeightKg,
   }) {
     _isAchieved = isAchieved;
     _weeklyProgress = weeklyProgress;
+    _targetWeightKg = targetWeightKg;
   }
 
   WeightGoal.fromJson(dynamic json) {
+    _targetWeightKg = json['targetWeightKg'];
     _isAchieved = json['isAchieved'];
     _weeklyProgress = json['weeklyProgress'] != null
         ? WeeklyProgress.fromJson(json['weeklyProgress'])
@@ -511,6 +514,7 @@ class WeightGoal {
   }
   bool? _isAchieved;
   WeeklyProgress? _weeklyProgress;
+  dynamic _targetWeightKg;
   WeightGoal copyWith({
     bool? isAchieved,
     WeeklyProgress? weeklyProgress,
@@ -522,8 +526,12 @@ class WeightGoal {
   bool? get isAchieved => _isAchieved;
   WeeklyProgress? get weeklyProgress => _weeklyProgress;
 
+  /// The goal weight (kg) the user set, if any.
+  dynamic get targetWeightKg => _targetWeightKg;
+
   Map<String, dynamic> toJson() {
     final map = <String, dynamic>{};
+    map['targetWeightKg'] = _targetWeightKg;
     map['isAchieved'] = _isAchieved;
     if (_weeklyProgress != null) {
       map['weeklyProgress'] = _weeklyProgress?.toJson();

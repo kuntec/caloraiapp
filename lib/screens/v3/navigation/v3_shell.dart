@@ -6,9 +6,13 @@ import 'package:calorai/screens/food-scan/screens/food_scan_home_screen.dart';
 import 'package:calorai/screens/v3/food/v3_food_log.dart';
 import 'package:calorai/screens/v3/meal_plan/v3_meal_plan_home.dart';
 import 'package:calorai/screens/v3/goals/v3_goals_screen.dart';
+import 'package:calorai/constants/subscription_guard.dart';
 import 'package:calorai/screens/v3/subscription_page.dart';
+import 'package:calorai/screens/v3/widgets/kalo_name.dart';
+import 'package:calorai/screens/v3/widgets/pro_lock.dart';
 import 'package:calorai/screens/v3/v3_home_screen.dart';
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:http/http.dart' as http;
 import 'package:purchases_flutter/purchases_flutter.dart';
 import 'package:shared_preferences/shared_preferences.dart';
@@ -41,6 +45,7 @@ class _V3ShellState extends State<V3Shell> with WidgetsBindingObserver {
   @override
   void initState() {
     super.initState();
+    KaloName.load();
     _screens = [
       // 0 — Home (V3)
       Scaffold(
@@ -98,6 +103,9 @@ class _V3ShellState extends State<V3Shell> with WidgetsBindingObserver {
 
   // ── Open camera scan ─────────────────────────────────────────────────────
   Future<void> _openScanner() async {
+    // Subscription gate: the AI food scanner is a Pro feature.
+    if (!await SubscriptionGuard.checkAndGate(context)) return;
+    if (!mounted) return;
     final prefs = await SharedPreferences.getInstance();
     final id = prefs.getString('id') ?? '';
     if (!mounted) return;
@@ -116,7 +124,8 @@ class _V3ShellState extends State<V3Shell> with WidgetsBindingObserver {
     setState(() => _isPremium = premium);
     // Keep SharedPrefs in sync so SubscriptionGuard reads the latest value
     SharedPreferences.getInstance()
-        .then((p) => p.setBool('isPremium', premium));
+        .then((p) => p.setBool('isPremium', premium))
+        .then((_) => SubscriptionGuard.changes.value++);
   }
 
   @override
@@ -148,6 +157,7 @@ class _V3ShellState extends State<V3Shell> with WidgetsBindingObserver {
       // Persist for SubscriptionGuard (offline-safe local check)
       final prefs = await SharedPreferences.getInstance();
       await prefs.setBool('isPremium', premium);
+      SubscriptionGuard.changes.value++; // lock badges re-check
 
       // Sync to backend silently
       final expiry = info.entitlements.active.values.isNotEmpty
@@ -236,11 +246,16 @@ class _V3ShellState extends State<V3Shell> with WidgetsBindingObserver {
           children: _screens,
         ),
       ),
-      floatingActionButton: _ScanFab(onTap: _openScanner),
+      floatingActionButton: ProLockOverlay(
+        alignment: Alignment.topRight,
+        padding: EdgeInsets.zero,
+        child: _ScanFab(onTap: _openScanner),
+      ),
       floatingActionButtonLocation: FloatingActionButtonLocation.centerDocked,
       bottomNavigationBar: _V3BottomNav(
         selectedIndex: _selectedIndex,
         onSelect: (i) {
+          HapticFeedback.selectionClick();
           setState(() => _selectedIndex = i);
           if (i == 0) _homeKey.currentState?.refresh();
         },

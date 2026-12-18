@@ -1,4 +1,6 @@
 import 'package:calorai/models/daily_status_model.dart';
+import 'package:calorai/screens/v3/widgets/kalo_toast.dart';
+import 'package:calorai/services/streak_celebration.dart';
 import 'package:calorai/services/streak_service.dart';
 import 'package:flutter/material.dart';
 import 'package:calorai/l10n/app_localizations.dart';
@@ -130,9 +132,20 @@ class _V3GoalsScreenState extends State<V3GoalsScreen> {
         _status = DailyStatus.fromJson(data['today'] ?? {});
         _loading = false;
       });
+      _celebrateStreak();
     } catch (_) {
       if (mounted) setState(() => _loading = false);
     }
+  }
+
+  /// Kalo congratulates a streak that grew since the user last saw it.
+  Future<void> _celebrateStreak() async {
+    try {
+      final c = await takeStreakCelebration(_streak);
+      if (c == null || !mounted) return;
+      showKaloToast(context,
+          message: c.message, clip: c.clip, confetti: c.milestone);
+    } catch (_) {}
   }
 
   String _streakMotivation() {

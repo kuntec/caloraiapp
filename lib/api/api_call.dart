@@ -1,4 +1,5 @@
 import 'dart:convert';
+import 'package:firebase_auth/firebase_auth.dart';
 import 'package:intl/intl.dart';
 import 'package:calorai/api/api_resources.dart';
 import 'package:calorai/api/http_call.dart';
@@ -10,6 +11,17 @@ import 'package:calorai/models/UserRegisterData.dart';
 import 'package:http/http.dart' as http;
 
 class ApiCall {
+  /// The Firebase ID token of the signed-in Google/Apple user. The server checks
+  /// it to be sure the sign-in is real (a uid and an email alone prove nothing).
+  /// Null when nobody is signed in with Firebase (email accounts, tests).
+  Future<String?> _firebaseIdToken() async {
+    try {
+      return await FirebaseAuth.instance.currentUser?.getIdToken();
+    } catch (_) {
+      return null;
+    }
+  }
+
   Future<UserRegisterData> register(
       String name,
       String email,
@@ -20,7 +32,7 @@ class ApiCall {
       String weight,
       String activity,
       String goal,
-      {String? firebaseUid}) async {
+      {String? firebaseUid, int? targetWeightKg}) async {
     Uri uri = Uri.parse(APIResource.REGISTER);
     HttpCall call = HttpCall();
     final headers = <String, String>{
@@ -37,9 +49,16 @@ class ApiCall {
       'weightKg': weight,
       'activityLevel': activity,
       'goalType': goal,
+      if (targetWeightKg != null && targetWeightKg > 0)
+        'targetWeightKg': targetWeightKg,
       if (firebaseUid != null && firebaseUid.isNotEmpty)
         'firebaseUid': firebaseUid,
     };
+    // A Google/Apple sign-up must carry the proof of the sign-in.
+    if (firebaseUid != null && firebaseUid.isNotEmpty) {
+      final idToken = await _firebaseIdToken();
+      if (idToken != null) params['idToken'] = idToken;
+    }
     // print(params);
     http.Response response = await call.post(uri, headers, params);
     // print(response.body);
@@ -57,6 +76,8 @@ class ApiCall {
     };
 
     final params = <String, dynamic>{'uid': uid, 'email': email};
+    final idToken = await _firebaseIdToken();
+    if (idToken != null) params['idToken'] = idToken;
     http.Response response = await call.post(uri, headers, params);
     // print('socialLogin response: ${response.body}');
     return UserRegisterData.fromJson(jsonDecode(response.body));
@@ -371,6 +392,30 @@ class ApiCall {
     );
     // print("updateProfile ${response.body}");
     return UserRegisterData.fromJson(jsonDecode(response.body));
+  }
+
+  /// Sends the daily targets the user saw on the plan screen.
+  Future<bool> updateDailyTargets({
+    required String token,
+    required int calories,
+    required int proteinG,
+    required int carbsG,
+    required int fatsG,
+  }) async {
+    final response = await http.patch(
+      Uri.parse('${APIResource.UPDATE_PROFILE}/daily-targets'),
+      headers: {
+        'Content-Type': 'application/json',
+        'Authorization': 'Bearer $token',
+      },
+      body: jsonEncode({
+        'targetCalories': calories,
+        'targetProteinG': proteinG,
+        'targetCarbsG': carbsG,
+        'targetFatsG': fatsG,
+      }),
+    );
+    return response.statusCode == 200;
   }
 
   Future<void> deleteAccount(String token) async {

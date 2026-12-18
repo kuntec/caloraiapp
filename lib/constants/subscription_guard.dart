@@ -15,6 +15,9 @@ import 'package:calorai/screens/v3/subscription_page.dart';
 class SubscriptionGuard {
   SubscriptionGuard._();
 
+  /// Bumped whenever the paywall closes, so lock badges re-check access.
+  static final ValueNotifier<int> changes = ValueNotifier<int>(0);
+
   static Future<bool> hasAccess() async {
     try {
       final prefs = await SharedPreferences.getInstance();
@@ -43,6 +46,7 @@ class SubscriptionGuard {
       ),
     );
     // Re-check after paywall closes (user may have subscribed)
+    changes.value++;
     return hasAccess();
   }
 }

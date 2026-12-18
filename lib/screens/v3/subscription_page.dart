@@ -1,8 +1,13 @@
 import 'dart:convert';
 
 import 'package:calorai/api/api_resources.dart';
+import 'package:calorai/screens/v3/navigation/v3_shell.dart';
+import 'package:calorai/screens/v3/onboarding/flow/kalo_clip.dart';
+import 'package:calorai/screens/v3/onboarding/flow/kalo_lottie.dart';
+import 'package:calorai/screens/v3/onboarding/flow/profile_mapping.dart';
 import 'package:calorai/services/analytics_service.dart';
 import 'package:flutter/foundation.dart';
+import 'package:calorai/constants/subscription_guard.dart';
 import 'package:flutter/material.dart';
 import 'package:calorai/l10n/app_localizations.dart';
 import 'package:http/http.dart' as http;
@@ -24,6 +29,23 @@ class SubscriptionPage extends StatefulWidget {
     this.isReminder = false,
   });
 
+  /// Leaves the paywall. When it was pushed over the app (from Settings, a
+  /// locked feature...) this just pops back. When it is the ONLY screen (right
+  /// after onboarding, or at start-up with an expired trial, where every other
+  /// route was removed) there is nothing to pop to, so it opens the dashboard.
+  /// [shell] is only for tests.
+  static void leaveToDashboard(BuildContext context, {Widget Function()? shell}) {
+    final navigator = Navigator.of(context);
+    if (navigator.canPop()) {
+      navigator.pop();
+      return;
+    }
+    navigator.pushAndRemoveUntil(
+      MaterialPageRoute(builder: (_) => shell?.call() ?? const V3Shell()),
+      (_) => false,
+    );
+  }
+
   @override
   State<SubscriptionPage> createState() => _SubscriptionPageState();
 }
@@ -38,11 +60,23 @@ class _SubscriptionPageState extends State<SubscriptionPage> {
   bool _restoring = false;
   String? _error;
 
+  /// "Your plan: ..." from onboarding, when there is one.
+  String? _planLine;
+
   @override
   void initState() {
     super.initState();
     _load();
+    _loadPlanLine();
     AnalyticsService.subscriptionViewed(isReminder: widget.isReminder);
+  }
+
+  Future<void> _loadPlanLine() async {
+    try {
+      final prefs = await SharedPreferences.getInstance();
+      final line = savedPlanLine(prefs);
+      if (mounted && line != null) setState(() => _planLine = line);
+    } catch (_) {}
   }
 
   Future<void> _load() async {
@@ -217,6 +251,8 @@ class _SubscriptionPageState extends State<SubscriptionPage> {
       }
     }
 
+    // The trial is saved now: lock badges that were built earlier must re-check.
+    SubscriptionGuard.changes.value++;
     if (!mounted) return;
     // Show trial-started dialog before going to dashboard
     await _showTrialStartedDialog(trialExpiry);
@@ -299,12 +335,7 @@ class _SubscriptionPageState extends State<SubscriptionPage> {
     return months[month];
   }
 
-  void _goToDashboard() {
-    // Pop back to V3Shell (subscription is always pushed on top of shell)
-    if (Navigator.canPop(context)) {
-      Navigator.pop(context);
-    }
-  }
+  void _goToDashboard() => SubscriptionPage.leaveToDashboard(context);
 
   void _showSnack(String msg) {
     ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(msg)));
@@ -323,11 +354,7 @@ class _SubscriptionPageState extends State<SubscriptionPage> {
             : IconButton(
                 icon: const Icon(Icons.close, color: Colors.black87),
                 onPressed: () {
-                  if (Navigator.of(context).canPop()) {
-                    Navigator.of(context).pop();
-                  } else {
-                    _goToDashboard();
-                  }
+                  _goToDashboard();
                 },
               ),
         title: Text(AppLocalizations.of(context).premiumTitle, style: TextStyle(color: Colors.black87)),
@@ -363,6 +390,9 @@ class _SubscriptionPageState extends State<SubscriptionPage> {
     }
 
     if (_error != null) {
+      // Emulators have no store, so loading plans always fails there: show the
+      // preview paywall in debug builds so the design can be reviewed.
+      if (kDebugMode) return _buildMockPaywall();
       // Show a friendly message if offerings fail to load
       return Center(
         child: Column(
@@ -379,7 +409,9 @@ class _SubscriptionPageState extends State<SubscriptionPage> {
             ElevatedButton(
               onPressed: _load,
               style: ElevatedButton.styleFrom(
-                  backgroundColor: _primary, foregroundColor: Colors.white),
+                  backgroundColor: _primary,
+                  foregroundColor: Colors.white,
+                  minimumSize: const Size(140, 44)),
               child: Text(AppLocalizations.of(context).retry),
             ),
           ],
@@ -471,6 +503,27 @@ class _SubscriptionPageState extends State<SubscriptionPage> {
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
+          const Center(child: KaloLottie(clip: KaloClip.happy, width: 120)),
+          if (_planLine != null) ...[
+            const SizedBox(height: 4),
+            Center(
+              child: Container(
+                padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 8),
+                decoration: BoxDecoration(
+                  color: const Color(0xFFEAF6F0),
+                  borderRadius: BorderRadius.circular(16),
+                ),
+                child: Text(
+                  _planLine!,
+                  key: const ValueKey('paywall-plan-line'),
+                  textAlign: TextAlign.center,
+                  style: const TextStyle(
+                      fontSize: 13, fontWeight: FontWeight.w800, color: _primary),
+                ),
+              ),
+            ),
+          ],
+          const SizedBox(height: 12),
           Text(
             AppLocalizations.of(context).unlockCaloraiPremium,
             style: TextStyle(fontSize: 22, fontWeight: FontWeight.w800),
