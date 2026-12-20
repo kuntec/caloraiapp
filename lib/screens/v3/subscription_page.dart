@@ -219,6 +219,7 @@ class _SubscriptionPageState extends State<SubscriptionPage> {
 
     // First-time skip: register trial start on the server.
     DateTime? trialExpiry;
+    var trialRunning = true; // false: this email already used its 7 days (deleted account, signed up again)
     try {
       final prefs = await SharedPreferences.getInstance();
       final token = prefs.getString('token') ?? '';
@@ -236,6 +237,7 @@ class _SubscriptionPageState extends State<SubscriptionPage> {
           if (expiryStr != null) {
             trialExpiry = DateTime.tryParse(expiryStr);
           }
+          if (data['isTrialActive'] == false) trialRunning = false;
           // Cache locally as a backup so the app works offline
           await prefs.setString(
               'trialStartDate', data['trialStartDate'] ?? '');
@@ -254,8 +256,8 @@ class _SubscriptionPageState extends State<SubscriptionPage> {
     // The trial is saved now: lock badges that were built earlier must re-check.
     SubscriptionGuard.changes.value++;
     if (!mounted) return;
-    // Show trial-started dialog before going to dashboard
-    await _showTrialStartedDialog(trialExpiry);
+    // Show trial-started dialog before going to dashboard (not when the trial is already used up)
+    if (trialRunning) await _showTrialStartedDialog(trialExpiry);
     if (mounted) _goToDashboard();
   }
 

@@ -7,9 +7,10 @@ import 'package:calorai/screens/v3/food/v3_food_log.dart';
 import 'package:calorai/screens/v3/meal_plan/v3_meal_plan_home.dart';
 import 'package:calorai/screens/v3/goals/v3_goals_screen.dart';
 import 'package:calorai/constants/subscription_guard.dart';
+import 'package:calorai/services/free_generations.dart';
+import 'package:calorai/screens/v3/widgets/free_tries_badge.dart';
 import 'package:calorai/screens/v3/subscription_page.dart';
 import 'package:calorai/screens/v3/widgets/kalo_name.dart';
-import 'package:calorai/screens/v3/widgets/pro_lock.dart';
 import 'package:calorai/screens/v3/v3_home_screen.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
@@ -103,8 +104,8 @@ class _V3ShellState extends State<V3Shell> with WidgetsBindingObserver {
 
   // ── Open camera scan ─────────────────────────────────────────────────────
   Future<void> _openScanner() async {
-    // Subscription gate: the AI food scanner is a Pro feature.
-    if (!await SubscriptionGuard.checkAndGate(context)) return;
+    // 3 free scans, then the paywall (the server keeps the count).
+    if (!await FreeGenerations.checkAndGate(context, FreeGenerations.foodScan)) return;
     if (!mounted) return;
     final prefs = await SharedPreferences.getInstance();
     final id = prefs.getString('id') ?? '';
@@ -246,7 +247,9 @@ class _V3ShellState extends State<V3Shell> with WidgetsBindingObserver {
           children: _screens,
         ),
       ),
-      floatingActionButton: ProLockOverlay(
+      floatingActionButton: FreeTriesOverlay(
+        feature: FreeGenerations.foodScan,
+        compact: true,
         alignment: Alignment.topRight,
         padding: EdgeInsets.zero,
         child: _ScanFab(onTap: _openScanner),

@@ -1,5 +1,6 @@
 import 'dart:convert';
 import 'package:calorai/api/api_resources.dart';
+import 'package:calorai/services/free_generations.dart';
 import 'package:http/http.dart' as http;
 import 'package:shared_preferences/shared_preferences.dart';
 import '../models/meal_plan_model.dart';
@@ -55,12 +56,16 @@ class MealPlanService {
       }),
     );
 
+    if (FreeGenerations.isLimitResponse(response)) {
+      throw FreeLimitReached(FreeGenerations.mealPlan);
+    }
     final data = jsonDecode(response.body);
 
     if (response.statusCode != 200 || data["success"] != true) {
       throw Exception(data["message"] ?? "Failed to generate meal plan");
     }
 
+    FreeGenerations.markUsed(FreeGenerations.mealPlan);
     return MealPlanModel.fromJson(data["data"]["mealPlan"]);
   }
 

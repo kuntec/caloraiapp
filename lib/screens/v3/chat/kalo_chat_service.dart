@@ -4,6 +4,7 @@ import 'package:calorai/api/api_resources.dart';
 import 'package:calorai/screens/v3/onboarding/flow/plan_calculator.dart';
 import 'package:calorai/screens/v3/onboarding/flow/profile_mapping.dart';
 import 'package:calorai/screens/v3/state/v3_home_controller.dart';
+import 'package:calorai/services/free_generations.dart';
 import 'package:calorai/screens/v3/widgets/kalo_name.dart';
 import 'package:http/http.dart' as http;
 import 'package:shared_preferences/shared_preferences.dart';
@@ -66,10 +67,13 @@ class KaloChatContext {
 
 /// One answer from Kalo plus quick replies to offer next.
 class KaloReply {
-  const KaloReply(this.text, {this.suggestions = const []});
+  const KaloReply(this.text, {this.suggestions = const [], this.counted = false});
 
   final String text;
   final List<String> suggestions;
+
+  /// True when the server answered on-topic, which uses up one free message.
+  final bool counted;
 }
 
 /// The seam for the real assistant. The app talks to this interface only;
@@ -166,8 +170,11 @@ class ApiKaloChatService implements KaloChatService {
             ..add({'role': 'user', 'content': message})
             ..add({'role': 'assistant', 'content': text});
           if (_history.length > 16) _history.removeRange(0, _history.length - 16);
-          return KaloReply(text, suggestions: suggestions);
+          return KaloReply(text, suggestions: suggestions, counted: data is Map && data['onTopic'] != false);
         }
+      } else if (FreeGenerations.isLimitResponse(res)) {
+        // The 3 free messages are used up: the chat screen opens the paywall.
+        throw FreeLimitReached(FreeGenerations.chat);
       } else if (res.statusCode == 429 || res.statusCode == 402) {
         // Only the server's own messages about the user's limits are shown
         // (daily limit, Premium needed). Any other failure, like the AI
@@ -179,6 +186,8 @@ class ApiKaloChatService implements KaloChatService {
           return KaloReply(text);
         }
       }
+    } on FreeLimitReached {
+      rethrow;
     } catch (_) {
       // Offline, a timeout or a bad answer: fall through to the offline replies.
     }

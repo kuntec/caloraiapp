@@ -1,14 +1,13 @@
 import 'dart:convert';
 import 'dart:io';
+import 'package:calorai/api/api_resources.dart';
+import 'package:calorai/services/free_generations.dart';
 import 'package:http/http.dart' as http;
 import 'package:shared_preferences/shared_preferences.dart';
 import '../models/food_scan_model.dart';
 
 class FoodScanService {
-  static const String baseUrl =
-      "https://calroai-backend.vercel.app/api/food-scan";
-  // Android emulator:
-  // static const String baseUrl = "http://10.0.2.2:5000/api/food-scan";
+  static const String baseUrl = "${APIResource.BASE_URL}food-scan";
 
   /// The signed-in user's token: the backend uses it to know whose scans these
   /// are (the userId fields below must match it).
@@ -38,12 +37,16 @@ class FoodScanService {
 
     final streamedResponse = await request.send();
     final response = await http.Response.fromStream(streamedResponse);
+    if (FreeGenerations.isLimitResponse(response)) {
+      throw FreeLimitReached(FreeGenerations.foodScan);
+    }
     final data = jsonDecode(response.body);
 
     if (response.statusCode != 200 || data["success"] != true) {
       throw Exception(data["message"] ?? "Failed to analyze food image");
     }
 
+    FreeGenerations.markUsed(FreeGenerations.foodScan);
     return FoodScanModel.fromJson(data["data"]);
   }
 

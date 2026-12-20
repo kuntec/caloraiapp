@@ -34,13 +34,15 @@ class ProLockBadge extends StatelessWidget {
   }
 }
 
-/// Rebuilds with whether the user is locked out (no subscription and no
-/// running trial). Re-checks whenever the paywall closes.
+/// Rebuilds with whether the user is locked out. [accessCheck] says what that
+/// means (default: no subscription and no running trial; AI features pass
+/// their free-tries check). Re-checks whenever the paywall closes or the free
+/// tries change.
 class ProLockBuilder extends StatefulWidget {
   const ProLockBuilder({
     super.key,
     required this.builder,
-    @visibleForTesting this.accessCheck,
+    this.accessCheck,
   });
 
   final Widget Function(BuildContext context, bool locked) builder;
@@ -85,7 +87,7 @@ class ProLockOverlay extends StatelessWidget {
     required this.child,
     this.alignment = Alignment.topRight,
     this.padding = const EdgeInsets.all(6),
-    @visibleForTesting this.accessCheck,
+    this.accessCheck,
   });
 
   final Widget child;
@@ -119,7 +121,7 @@ class ProLockOverlay extends StatelessWidget {
 
 /// The badge on its own, in a row. Nothing while the user has access.
 class ProLockInline extends StatelessWidget {
-  const ProLockInline({super.key, @visibleForTesting this.accessCheck});
+  const ProLockInline({super.key, this.accessCheck});
 
   final Future<bool> Function()? accessCheck;
 

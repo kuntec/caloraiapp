@@ -1,3 +1,5 @@
+import 'package:calorai/screens/v3/widgets/free_tries_badge.dart';
+import 'package:calorai/services/free_generations.dart';
 import 'package:calorai/models/RecentActivityData.dart';
 import 'package:calorai/screens/v3/report/v3_weekly_report_screen.dart';
 import 'package:calorai/screens/v3/challenges/v3_challenges_screen.dart';
@@ -416,6 +418,10 @@ class V3HomeScreenState extends State<V3HomeScreen> {
                   ],
                 ),
               ),
+              const Padding(
+                padding: EdgeInsets.only(right: 8),
+                child: FreeTriesBadge(feature: FreeGenerations.weeklyReport, compact: true),
+              ),
               const Icon(Icons.arrow_forward_ios_rounded, color: Colors.white70, size: 14),
             ],
           ),
@@ -456,6 +462,10 @@ class V3HomeScreenState extends State<V3HomeScreen> {
                     Text('Compete with friends on steps, workouts & more', style: TextStyle(color: Colors.white70, fontSize: 12)),
                   ],
                 ),
+              ),
+              const Padding(
+                padding: EdgeInsets.only(right: 8),
+                child: FreeTriesBadge(feature: FreeGenerations.challenge, compact: true),
               ),
               const Icon(Icons.arrow_forward_ios_rounded, color: Colors.white54, size: 14),
             ],

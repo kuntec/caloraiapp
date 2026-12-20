@@ -1,3 +1,5 @@
+import 'package:calorai/screens/v3/widgets/free_tries_badge.dart';
+import 'package:calorai/services/free_generations.dart';
 import 'dart:async';
 
 import 'package:calorai/screens/v3/chat/kalo_chat_service.dart';
@@ -75,6 +77,9 @@ class _KaloChatScreenState extends State<KaloChatScreen> {
   Future<void> _send(String raw) async {
     final text = raw.trim();
     if (text.isEmpty || _waiting) return;
+    // 3 free messages, then the paywall; the typed text stays if the user leaves it.
+    if (!await FreeGenerations.checkAndGate(context, FreeGenerations.chat)) return;
+    if (!mounted) return;
     _input.clear();
     HapticFeedback.lightImpact();
     setState(() {
@@ -86,12 +91,23 @@ class _KaloChatScreenState extends State<KaloChatScreen> {
     try {
       final reply = await _service.reply(text, _ctx);
       if (!mounted) return;
+      if (reply.counted) FreeGenerations.markUsed(FreeGenerations.chat);
       setState(() {
         _messages.add(_Msg(reply.text, fromKalo: true));
         _typingIndex = _messages.length - 1;
         _pendingSuggestions = reply.suggestions;
         _waiting = false;
       });
+    } on FreeLimitReached {
+      // The server says the free messages are used up (the phone had not heard yet).
+      if (!mounted) return;
+      setState(() {
+        _messages.removeLast(); // the question that was not answered
+        _waiting = false;
+      });
+      _input.text = text;
+      await FreeGenerations.showPaywall(context);
+      return;
     } catch (_) {
       if (!mounted) return;
       setState(() {
@@ -160,6 +176,13 @@ class _KaloChatScreenState extends State<KaloChatScreen> {
             ),
           ],
         ),
+        // How many free messages are left (the PRO lock when none).
+        actions: const [
+          Padding(
+            padding: EdgeInsets.only(right: 14),
+            child: Center(child: FreeTriesBadge(feature: FreeGenerations.chat)),
+          ),
+        ],
       ),
       body: SafeArea(
         child: Column(

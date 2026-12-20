@@ -3,6 +3,7 @@ import 'package:calorai/screens/meal_plan/models/nutrition_profile_model.dart';
 import 'package:calorai/screens/meal_plan/nutrition_prefill.dart';
 import 'package:calorai/screens/v3/onboarding/onboarding_preferences.dart';
 import 'package:calorai/screens/meal_plan/services/meal_plan_service.dart';
+import 'package:calorai/services/free_generations.dart';
 import 'package:calorai/screens/v3/meal_plan/v3_meal_plan_generated.dart';
 import 'package:flutter/material.dart';
 import 'package:calorai/l10n/app_localizations.dart';
@@ -167,6 +168,9 @@ class _V3NutritionProfileState extends State<V3NutritionProfile> {
         context,
         MaterialPageRoute(builder: (_) => V3MealPlanGenerated(plan: plan)),
       );
+    } on FreeLimitReached {
+      // The free tries are used up: the paywall opens.
+      if (mounted) await FreeGenerations.showPaywall(context);
     } catch (e) {
       if (!mounted) return;
       ScaffoldMessenger.of(context).showSnackBar(

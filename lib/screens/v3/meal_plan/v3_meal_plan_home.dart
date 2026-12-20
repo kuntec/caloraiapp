@@ -1,7 +1,7 @@
-import 'package:calorai/constants/subscription_guard.dart';
+import 'package:calorai/services/free_generations.dart';
+import 'package:calorai/screens/v3/widgets/free_tries_badge.dart';
 import 'package:calorai/screens/v3/onboarding/flow/kalo_clip.dart';
 import 'package:calorai/screens/v3/widgets/kalo_moment.dart';
-import 'package:calorai/screens/v3/widgets/pro_lock.dart';
 import 'package:calorai/screens/meal_plan/models/meal_plan_model.dart';
 import 'package:calorai/screens/v3/meal_plan/v3_nutrition_profile.dart';
 import 'package:calorai/screens/meal_plan/services/meal_plan_service.dart';
@@ -68,8 +68,8 @@ class _V3MealPlanHomeState extends State<V3MealPlanHome> {
   }
 
   Future<void> _openGenerate() async {
-    // ── Subscription gate ──────────────────────────────────────────────────
-    if (!await SubscriptionGuard.checkAndGate(context)) return;
+    // ── 3 free plans, then the paywall (the server keeps the count) ────────
+    if (!await FreeGenerations.checkAndGate(context, FreeGenerations.mealPlan)) return;
     if (!mounted) return;
     // ───────────────────────────────────────────────────────────────────────
     Navigator.push(
@@ -247,7 +247,8 @@ class _V3MealPlanHomeState extends State<V3MealPlanHome> {
                           ),
                           const SizedBox(height: 18),
 
-                          ProLockOverlay(
+                          FreeTriesOverlay(
+                            feature: FreeGenerations.mealPlan,
                             alignment: Alignment.centerRight,
                             padding: const EdgeInsets.only(right: 12),
                             child: SizedBox(

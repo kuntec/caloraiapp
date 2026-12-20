@@ -1,5 +1,7 @@
 import 'dart:io';
 import 'package:calorai/services/analytics_service.dart';
+import 'package:calorai/services/free_generations.dart';
+import 'package:calorai/screens/v3/widgets/free_tries_badge.dart';
 import 'package:flutter/material.dart';
 import 'package:image_picker/image_picker.dart';
 import 'package:permission_handler/permission_handler.dart';
@@ -116,6 +118,9 @@ class _FoodScanHomeScreenState extends State<FoodScanHomeScreen> {
           builder: (_) => FoodScanResultScreen(userId: widget.userId, scan: result),
         ),
       ).then((_) => _loadRecentScans());
+    } on FreeLimitReached {
+      // The free scans are used up: the paywall opens.
+      if (mounted) await FreeGenerations.showPaywall(context);
     } catch (e) {
       if (!mounted) return;
       final msg = e.toString().toLowerCase();
@@ -151,6 +156,8 @@ class _FoodScanHomeScreenState extends State<FoodScanHomeScreen> {
           ),
         ),
         actions: [
+          // How many free scans are left (the PRO lock when none).
+          const Center(child: FreeTriesBadge(feature: FreeGenerations.foodScan)),
           IconButton(
             icon: const Icon(Icons.info_outline, color: _v3Ink, size: 22),
             onPressed: () => showDialog(

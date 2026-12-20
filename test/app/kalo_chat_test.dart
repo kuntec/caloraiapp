@@ -2,6 +2,7 @@ import 'dart:convert';
 
 import 'package:calorai/screens/v3/chat/kalo_chat_screen.dart';
 import 'package:calorai/screens/v3/chat/kalo_chat_service.dart';
+import 'package:calorai/services/free_generations.dart';
 import 'package:calorai/screens/v3/widgets/kalo_toast.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -186,6 +187,21 @@ void apiServiceTests() {
       expect(bodies[0]['date'], matches(RegExp(r'^\d{4}-\d{2}-\d{2}$')), reason: "the phone's own day");
       expect(bodies[0]['history'], isEmpty);
       expect((bodies[1]['history'] as List).length, 2, reason: 'the first turn is sent back');
+    });
+
+    test('the free-messages-used-up answer raises FreeLimitReached (the screen opens the paywall), not the offline answer', () async {
+      final service = make(MockClient((_) async => http.Response(
+          jsonEncode({'code': 'CHAT_LIMIT', 'limitReached': true, 'subscriptionRequired': true, 'feature': 'chat', 'message': 'You have used your 3 free messages.'}), 403)));
+      await expectLater(service.reply('hi', ctx), throwsA(isA<FreeLimitReached>()));
+    });
+
+    test('only an on-topic server answer counts as a used message', () async {
+      final onTopic = make(MockClient((_) async => http.Response(jsonEncode({'data': {'reply': 'Try eggs.', 'onTopic': true}}), 200)));
+      expect((await onTopic.reply('what to eat?', ctx)).counted, isTrue);
+      final offTopic = make(MockClient((_) async => http.Response(jsonEncode({'data': {'reply': 'I only help with food.', 'onTopic': false}}), 200)));
+      expect((await offTopic.reply('capital of France?', ctx)).counted, isFalse);
+      final offline = make(MockClient((_) async => throw Exception('offline')));
+      expect((await offline.reply('hi', ctx)).counted, isFalse, reason: 'the offline answer costs nothing');
     });
 
     test('a daily-limit message from the server is shown as the answer', () async {

@@ -1,3 +1,5 @@
+import 'package:calorai/services/free_generations.dart';
+import 'package:calorai/screens/v3/widgets/free_tries_badge.dart';
 import 'dart:convert';
 import 'package:calorai/api/api_resources.dart';
 import 'package:calorai/constants/subscription_guard.dart';
@@ -107,10 +109,8 @@ class _V3FoodLogScreenState extends State<V3FoodLogScreen> {
       _logsFor(meal).fold(0, (s, l) => s + l.calories);
 
   Future<void> _openAddSheet(String mealType) async {
-    // ── Subscription gate ──────────────────────────────────────────────────
-    if (!await SubscriptionGuard.checkAndGate(context)) return;
-    if (!mounted) return;
-    // ───────────────────────────────────────────────────────────────────────
+    // The sheet opens for everybody; each option checks its own access
+    // (the AI ones: 3 free tries, the rest: Premium or the trial).
     showModalBottomSheet(
       context: context,
       isScrollControlled: true,
@@ -272,7 +272,6 @@ class _MealSection extends StatelessWidget {
                     ],
                   ),
                   const Spacer(),
-                  const ProLockInline(),
                   GestureDetector(
                     onTap: onAdd,
                     child: Container(
@@ -387,11 +386,14 @@ class _AddFoodSheet extends StatelessWidget {
               style: const TextStyle(fontSize: 18, fontWeight: FontWeight.w800, color: v3Ink)),
           const SizedBox(height: 24),
           _SheetOption(
+            feature: FreeGenerations.aiMealLogger,
             icon: Icons.auto_awesome_rounded,
             color: const Color(0xFF7C3AED),
             title: 'AI Meal Logger',
             subtitle: 'Describe or photo your meal — AI calculates calories',
-            onTap: () {
+            onTap: () async {
+              if (!await FreeGenerations.checkAndGate(context, FreeGenerations.aiMealLogger)) return;
+              if (!context.mounted) return;
               Navigator.pop(context);
               AnalyticsService.aiMealLoggerOpened(mealType: mealType);
               Navigator.push(context, MaterialPageRoute(
@@ -401,11 +403,14 @@ class _AddFoodSheet extends StatelessWidget {
           ),
           const SizedBox(height: 12),
           _SheetOption(
+            accessCheck: SubscriptionGuard.hasAccess,
             icon: Icons.mic_rounded,
             color: const Color(0xFF0EA5E9),
             title: 'Voice Log',
             subtitle: 'Say what you ate — AI detects calories instantly',
-            onTap: () {
+            onTap: () async {
+              if (!await SubscriptionGuard.checkAndGate(context)) return;
+              if (!context.mounted) return;
               Navigator.pop(context);
               Navigator.push(context, MaterialPageRoute(
                 builder: (_) => V3VoiceLogScreen(mealType: mealType, date: dateStr, onLogged: onLogged),
@@ -414,11 +419,14 @@ class _AddFoodSheet extends StatelessWidget {
           ),
           const SizedBox(height: 12),
           _SheetOption(
+            accessCheck: SubscriptionGuard.hasAccess,
             icon: Icons.store_rounded,
             color: const Color(0xFF243C85),
             title: AppLocalizations.of(context).restaurant,
             subtitle: AppLocalizations.of(context).browseRestaurants,
-            onTap: () {
+            onTap: () async {
+              if (!await SubscriptionGuard.checkAndGate(context)) return;
+              if (!context.mounted) return;
               Navigator.pop(context);
               Navigator.push(context, MaterialPageRoute(
                 builder: (_) => V3RestaurantListScreen(mealType: mealType, date: dateStr, onLogged: onLogged),
@@ -427,11 +435,14 @@ class _AddFoodSheet extends StatelessWidget {
           ),
           const SizedBox(height: 12),
           _SheetOption(
+            accessCheck: SubscriptionGuard.hasAccess,
             icon: Icons.search_rounded,
             color: v3Green,
             title: AppLocalizations.of(context).searchFood,
             subtitle: AppLocalizations.of(context).findFromAdmin,
-            onTap: () {
+            onTap: () async {
+              if (!await SubscriptionGuard.checkAndGate(context)) return;
+              if (!context.mounted) return;
               Navigator.pop(context);
               Navigator.push(context, MaterialPageRoute(
                 builder: (_) => V3FoodSearchScreen(mealType: mealType, date: dateStr, onLogged: onLogged),
@@ -440,11 +451,14 @@ class _AddFoodSheet extends StatelessWidget {
           ),
           const SizedBox(height: 12),
           _SheetOption(
+            feature: FreeGenerations.barcode,
             icon: Icons.qr_code_scanner_rounded,
             color: const Color(0xFFE67E22),
             title: 'Barcode Scanner',
             subtitle: 'Scan a product barcode to log nutrition instantly',
-            onTap: () {
+            onTap: () async {
+              if (!await FreeGenerations.checkAndGate(context, FreeGenerations.barcode)) return;
+              if (!context.mounted) return;
               Navigator.pop(context);
               Navigator.push(context, MaterialPageRoute(
                 builder: (_) => V3BarcodeScanScreen(mealType: mealType, date: dateStr, onLogged: onLogged),
@@ -473,7 +487,11 @@ class _SheetOption extends StatelessWidget {
   final String title;
   final String subtitle;
   final VoidCallback onTap;
-  const _SheetOption({required this.icon, required this.color, required this.title, required this.subtitle, required this.onTap});
+  final Future<bool> Function()? accessCheck;
+
+  /// An AI feature with free tries: shows how many are left.
+  final String? feature;
+  const _SheetOption({required this.icon, required this.color, required this.title, required this.subtitle, required this.onTap, this.accessCheck, this.feature});
 
   @override
   Widget build(BuildContext context) {
@@ -503,6 +521,10 @@ class _SheetOption extends StatelessWidget {
                 ],
               ),
             ),
+            if (feature != null)
+              Padding(padding: const EdgeInsets.only(right: 8), child: FreeTriesBadge(feature: feature!))
+            else if (accessCheck != null)
+              ProLockInline(accessCheck: accessCheck),
             Icon(Icons.arrow_forward_ios_rounded, size: 14, color: color),
           ],
         ),
