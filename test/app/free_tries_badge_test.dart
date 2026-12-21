@@ -87,4 +87,54 @@ void main() {
     await tester.tapAt(tester.getTopRight(find.byType(ElevatedButton)) + const Offset(-10, 10));
     expect(taps, 1);
   });
+
+  group('tapping to subscribe', () {
+    testWidgets('the badge is a button to the paywall, with free tries left and with none', (tester) async {
+      var left = 3;
+      FreeGenerations.client = MockClient((_) async => _usage(left: {'meal_plan': left}));
+      var taps = 0;
+      await tester.pumpWidget(_app(FreeTriesBadge(feature: FreeGenerations.mealPlan, onTap: () => taps++)));
+      await tester.runAsync(() => Future<void>.delayed(const Duration(milliseconds: 50)));
+      await tester.pump();
+      await tester.tap(find.byKey(const ValueKey('free-tries-tap')));
+      expect(taps, 1, reason: 'with 3 tries left it still opens the paywall');
+
+      left = 0;
+      FreeGenerations.markUsed(FreeGenerations.mealPlan);
+      FreeGenerations.markUsed(FreeGenerations.mealPlan);
+      FreeGenerations.markUsed(FreeGenerations.mealPlan);
+      await tester.pump();
+      expect(find.text('PRO'), findsOneWidget);
+      await tester.tap(find.byKey(const ValueKey('free-tries-tap')));
+      expect(taps, 2, reason: 'the PRO lock opens it too');
+    });
+
+    testWidgets('Upgrade is shown to a free user and opens the paywall', (tester) async {
+      FreeGenerations.client = MockClient((_) async => _usage());
+      var taps = 0;
+      await tester.pumpWidget(_app(UpgradeButton(onTap: () => taps++)));
+      expect(find.text('Upgrade'), findsNothing, reason: 'nothing until it is known whether this is a subscriber');
+      await tester.runAsync(() => Future<void>.delayed(const Duration(milliseconds: 50)));
+      await tester.pump();
+      expect(find.text('Upgrade'), findsOneWidget);
+      await tester.tap(find.byKey(const ValueKey('upgrade-button')));
+      expect(taps, 1);
+    });
+
+    testWidgets('Upgrade is never shown to a subscriber (from the server or from the purchase)', (tester) async {
+      FreeGenerations.client = MockClient((_) async => _usage(premium: true));
+      await tester.pumpWidget(_app(const UpgradeButton()));
+      await tester.runAsync(() => Future<void>.delayed(const Duration(milliseconds: 50)));
+      await tester.pump();
+      expect(find.text('Upgrade'), findsNothing);
+
+      FreeGenerations.reset();
+      SharedPreferences.setMockInitialValues({'token': 't', 'isPremium': true});
+      FreeGenerations.client = MockClient((_) async => _usage());
+      await tester.pumpWidget(_app(const UpgradeButton(key: ValueKey('second'))));
+      await tester.runAsync(() => Future<void>.delayed(const Duration(milliseconds: 50)));
+      await tester.pump();
+      expect(find.text('Upgrade'), findsNothing);
+    });
+  });
 }

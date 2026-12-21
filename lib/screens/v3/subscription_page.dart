@@ -1,3 +1,4 @@
+import 'package:calorai/screens/v3/paywall_pricing.dart';
 import 'dart:convert';
 
 import 'package:calorai/api/api_resources.dart';
@@ -458,36 +459,56 @@ class _SubscriptionPageState extends State<SubscriptionPage> {
             .compareTo(order.indexOf(b.packageType));
       });
 
+    // Worked out from the store's own prices, so it is right for every country.
+    final prices = planPricesOf(packages);
     return _buildPaywall(
       cards: packages
           .map((pkg) => _PackageCard(
                 package: pkg,
                 onTap: _purchasing ? null : () => _purchase(pkg),
                 loading: _purchasing,
+                savingPercent: pkg.packageType == PackageType.annual ? prices.savingPercent : null,
+                perMonthText: pkg.packageType == PackageType.annual ? prices.annualPerMonthText : null,
               ))
           .toList(),
     );
   }
 
+  /// Debug / simulator only: the paywall with made-up prices, to look at the layout.
+  /// `flutter run --dart-define=PAYWALL_PREVIEW_REGION=PK` (or IN) previews the rupee layouts.
+  /// The real paywall never shows these: it shows the prices the store sends for the user's country.
   Widget _buildMockPaywall() {
+    const region = String.fromEnvironment('PAYWALL_PREVIEW_REGION');
+    final (monthlyText, annualText, perMonthText, monthlyValue, annualValue) = switch (region) {
+      'PK' => ('Rs 1,499', 'Rs 9,999', 'Rs 833', 1499.0, 9999.0),
+      'IN' => ('₹399', '₹2,499', '₹208', 399.0, 2499.0),
+      _ => ('\$4.99', '\$29.99', '\$2.50', 4.99, 29.99),
+    };
+    final saving = annualSavingPercent(monthlyPrice: monthlyValue, annualPrice: annualValue);
     return _buildPaywall(
       cards: [
         _MockPackageCard(
           title: 'Monthly',
           description: 'Billed every month',
-          price: '\$4.99',
+          price: monthlyText,
           period: '/ month',
           isYearly: false,
           onTap: () => _showSnack('Purchase unavailable in simulator'),
         ),
         _MockPackageCard(
           title: 'Annual',
-          description: 'Billed once a year — save 50%',
-          price: '\$29.99',
-          period: '/ year',
+          description: saving == null ? 'Billed once a year' : 'Billed once a year · save $saving%',
+          price: annualText,
+          period: '/ year  ≈ $perMonthText / month',
           isYearly: true,
           onTap: () => _showSnack('Purchase unavailable in simulator'),
         ),
+        if (region.isNotEmpty)
+          Padding(
+            padding: const EdgeInsets.only(bottom: 8),
+            child: Text('Preview prices for $region (debug only, not the real prices)',
+                textAlign: TextAlign.center, style: const TextStyle(color: Colors.grey, fontSize: 11)),
+          ),
       ],
     );
   }
@@ -729,9 +750,17 @@ class _PackageCard extends StatelessWidget {
     required this.package,
     required this.onTap,
     required this.loading,
+    this.savingPercent,
+    this.perMonthText,
   });
 
   final Package package;
+
+  /// "Save 33%" on the annual plan, worked out from the store prices.
+  final int? savingPercent;
+
+  /// What the annual price comes to per month, in the store's format.
+  final String? perMonthText;
   final VoidCallback? onTap;
   final bool loading;
 
@@ -784,7 +813,12 @@ class _PackageCard extends StatelessWidget {
                   ],
                   const SizedBox(height: 4),
                   Text(
-                    package.storeProduct.description,
+                    // The store's description may carry a saving written for one currency;
+                    // with a computed saving, the paywall says it itself.
+                    savingPercent != null && _isYearly
+                        ? 'Billed once a year · save $savingPercent%'
+                        : package.storeProduct.description,
+                    key: const ValueKey('plan-description'),
                     style: const TextStyle(color: Colors.grey, fontSize: 12),
                   ),
                 ],
@@ -804,6 +838,12 @@ class _PackageCard extends StatelessWidget {
                   _isYearly ? '/ year' : '/ month',
                   style: const TextStyle(color: Colors.grey, fontSize: 12),
                 ),
+                if (_isYearly && perMonthText != null)
+                  Text(
+                    '≈ $perMonthText / month',
+                    key: const ValueKey('plan-per-month'),
+                    style: const TextStyle(color: Colors.grey, fontSize: 11),
+                  ),
               ],
             ),
           ],

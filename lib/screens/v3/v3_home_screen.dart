@@ -186,6 +186,7 @@ class V3HomeScreenState extends State<V3HomeScreen> {
                 ],
               ),
             ),
+            const UpgradeButton(),
             IconButton(
               tooltip: AppLocalizations.of(context).profile,
               onPressed: () => widget.onNavigate('/profile'),
