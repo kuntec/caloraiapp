@@ -1,4 +1,7 @@
-import 'package:calorai/constants/subscription_guard.dart';
+import 'package:calorai/services/free_generations.dart';
+import 'package:calorai/screens/v3/widgets/free_tries_badge.dart';
+import 'package:calorai/screens/v3/onboarding/flow/kalo_clip.dart';
+import 'package:calorai/screens/v3/widgets/kalo_moment.dart';
 import 'package:calorai/screens/meal_plan/models/meal_plan_model.dart';
 import 'package:calorai/screens/v3/meal_plan/v3_nutrition_profile.dart';
 import 'package:calorai/screens/meal_plan/services/meal_plan_service.dart';
@@ -65,8 +68,8 @@ class _V3MealPlanHomeState extends State<V3MealPlanHome> {
   }
 
   Future<void> _openGenerate() async {
-    // ── Subscription gate ──────────────────────────────────────────────────
-    if (!await SubscriptionGuard.checkAndGate(context)) return;
+    // ── 3 free plans, then the paywall (the server keeps the count) ────────
+    if (!await FreeGenerations.checkAndGate(context, FreeGenerations.mealPlan)) return;
     if (!mounted) return;
     // ───────────────────────────────────────────────────────────────────────
     Navigator.push(
@@ -244,25 +247,30 @@ class _V3MealPlanHomeState extends State<V3MealPlanHome> {
                           ),
                           const SizedBox(height: 18),
 
-                          SizedBox(
-                            width: double.infinity,
-                            height: 50,
-                            child: ElevatedButton.icon(
-                              style: ElevatedButton.styleFrom(
-                                backgroundColor: _green,
-                                foregroundColor: _white,
-                                shape: RoundedRectangleBorder(
-                                    borderRadius: BorderRadius.circular(14)),
-                                elevation: 0,
+                          FreeTriesOverlay(
+                            feature: FreeGenerations.mealPlan,
+                            alignment: Alignment.centerRight,
+                            padding: const EdgeInsets.only(right: 12),
+                            child: SizedBox(
+                              width: double.infinity,
+                              height: 50,
+                              child: ElevatedButton.icon(
+                                style: ElevatedButton.styleFrom(
+                                  backgroundColor: _green,
+                                  foregroundColor: _white,
+                                  shape: RoundedRectangleBorder(
+                                      borderRadius: BorderRadius.circular(14)),
+                                  elevation: 0,
+                                ),
+                                onPressed: _openGenerate,
+                                icon: const Icon(Icons.auto_awesome_rounded,
+                                    size: 18),
+                                label: Text(
+                                    AppLocalizations.of(context).generatePlan,
+                                    style: TextStyle(
+                                        fontSize: 15,
+                                        fontWeight: FontWeight.w700)),
                               ),
-                              onPressed: _openGenerate,
-                              icon: const Icon(Icons.auto_awesome_rounded,
-                                  size: 18),
-                              label: Text(
-                                  AppLocalizations.of(context).generatePlan,
-                                  style: TextStyle(
-                                      fontSize: 15,
-                                      fontWeight: FontWeight.w700)),
                             ),
                           ),
                         ],
@@ -311,20 +319,13 @@ class _V3MealPlanHomeState extends State<V3MealPlanHome> {
                       borderRadius: BorderRadius.circular(16),
                       border: Border.all(color: _border),
                     ),
-                    child: Column(
-                      children: [
-                        Icon(Icons.restaurant_menu_rounded,
-                            size: 40, color: _border),
-                        SizedBox(height: 10),
-                        Text(AppLocalizations.of(context).noPlansYet,
-                            style: TextStyle(
-                                fontSize: 15,
-                                fontWeight: FontWeight.w600,
-                                color: _ink)),
-                        SizedBox(height: 4),
-                        Text(AppLocalizations.of(context).generateFirstPlan,
-                            style: TextStyle(fontSize: 13, color: _muted)),
-                      ],
+                    child: KaloMoment(
+                      card: false,
+                      vertical: true,
+                      size: 96,
+                      clip: KaloClip.thinking,
+                      title: AppLocalizations.of(context).noPlansYet,
+                      message: AppLocalizations.of(context).generateFirstPlan,
                     ),
                   ),
                 ),

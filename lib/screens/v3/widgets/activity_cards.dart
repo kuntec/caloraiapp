@@ -97,8 +97,7 @@ class V3WaterCard extends StatelessWidget {
   Widget build(BuildContext context) => V3Card(
         child: Row(
           children: [
-            const Icon(Icons.water_drop_rounded,
-                color: Color(0xFF007BFF), size: 34),
+            WaterGlass(fraction: goal <= 0 ? 0 : amount / goal),
             const SizedBox(width: 12),
             Expanded(
               child: Column(
@@ -137,4 +136,54 @@ class V3WaterCard extends StatelessWidget {
         ),
         icon: Icon(icon),
       );
+}
+
+/// A glass that fills with water as the daily goal is approached. The level
+/// animates when [fraction] changes, and a full glass gets a tick.
+class WaterGlass extends StatelessWidget {
+  const WaterGlass({super.key, required this.fraction});
+
+  /// 0 = empty, 1 = goal reached (clamped).
+  final double fraction;
+
+  @override
+  Widget build(BuildContext context) {
+    final f = fraction.clamp(0.0, 1.0);
+    return TweenAnimationBuilder<double>(
+      tween: Tween<double>(end: f),
+      duration: MediaQuery.disableAnimationsOf(context)
+          ? Duration.zero
+          : const Duration(milliseconds: 600),
+      curve: Curves.easeOutCubic,
+      builder: (context, level, _) => SizedBox(
+        key: const ValueKey('water-glass'),
+        width: 34,
+        height: 44,
+        child: ClipRRect(
+          borderRadius: const BorderRadius.only(
+            topLeft: Radius.circular(5),
+            topRight: Radius.circular(5),
+            bottomLeft: Radius.circular(11),
+            bottomRight: Radius.circular(11),
+          ),
+          child: Stack(
+            alignment: Alignment.bottomCenter,
+            children: [
+              Container(color: const Color(0xFFE6F1FF)),
+              FractionallySizedBox(
+                heightFactor: level,
+                widthFactor: 1,
+                child: Container(color: const Color(0xFF3D9BFF)),
+              ),
+              if (f >= 1)
+                const Align(
+                  alignment: Alignment.center,
+                  child: Icon(Icons.check_rounded, color: Colors.white, size: 22),
+                ),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
 }

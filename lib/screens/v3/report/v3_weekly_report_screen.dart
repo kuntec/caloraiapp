@@ -1,3 +1,5 @@
+import 'package:calorai/screens/v3/widgets/free_tries_badge.dart';
+import 'package:calorai/services/free_generations.dart';
 import 'dart:convert';
 import 'package:fl_chart/fl_chart.dart';
 import 'package:flutter/material.dart';
@@ -123,6 +125,9 @@ class _V3WeeklyReportScreenState extends State<V3WeeklyReportScreen> {
   }
 
   Future<void> _generateReport() async {
+    // 3 free reports, then the paywall (the server keeps the count).
+    if (!await FreeGenerations.checkAndGate(context, FreeGenerations.weeklyReport)) return;
+    if (!mounted) return;
     setState(() { _generating = true; _error = null; });
     try {
       final tok = await _token();
@@ -130,8 +135,13 @@ class _V3WeeklyReportScreenState extends State<V3WeeklyReportScreen> {
         Uri.parse(APIResource.WEEKLY_REPORT_GENERATE),
         headers: {'Authorization': 'Bearer $tok'},
       );
+      if (FreeGenerations.isLimitResponse(res)) {
+        if (mounted) await FreeGenerations.showPaywall(context);
+        return;
+      }
       final body = jsonDecode(res.body) as Map<String, dynamic>;
       if (res.statusCode == 200 && body['success'] == true) {
+        FreeGenerations.markUsed(FreeGenerations.weeklyReport);
         setState(() { _report = _WeeklyReport.fromJson(body['report']); });
       } else {
         setState(() { _error = body['message'] ?? 'Failed to generate report'; });
@@ -159,11 +169,14 @@ class _V3WeeklyReportScreenState extends State<V3WeeklyReportScreen> {
           style: TextStyle(color: _ink, fontWeight: FontWeight.w700, fontSize: 18),
         ),
         actions: [
-          if (_report != null && !_generating)
+          // How many free reports are left (the PRO lock when none), also before the first one.
+          const Center(child: FreeTriesBadge(feature: FreeGenerations.weeklyReport)),
+          if (_report != null && !_generating) ...[
             TextButton(
               onPressed: _generateReport,
               child: const Text('Regenerate', style: TextStyle(color: _green, fontWeight: FontWeight.w600)),
             ),
+          ],
         ],
       ),
       body: _loading

@@ -1,13 +1,24 @@
 import 'dart:convert';
 import 'dart:io';
+import 'package:calorai/api/api_resources.dart';
+import 'package:calorai/services/free_generations.dart';
 import 'package:http/http.dart' as http;
+import 'package:shared_preferences/shared_preferences.dart';
 import '../models/food_scan_model.dart';
 
 class FoodScanService {
-  static const String baseUrl =
-      "https://calroai-backend.vercel.app/api/food-scan";
-  // Android emulator:
-  // static const String baseUrl = "http://10.0.2.2:5000/api/food-scan";
+  static const String baseUrl = "${APIResource.BASE_URL}food-scan";
+
+  /// The signed-in user's token: the backend uses it to know whose scans these
+  /// are (the userId fields below must match it).
+  Future<Map<String, String>> _headers({bool json = true}) async {
+    final prefs = await SharedPreferences.getInstance();
+    final token = prefs.getString('token') ?? '';
+    return {
+      if (json) "Content-Type": "application/json",
+      if (token.isNotEmpty) "Authorization": "Bearer $token",
+    };
+  }
 
   Future<FoodScanModel> analyzeFood({
     required String userId,
@@ -18,6 +29,7 @@ class FoodScanService {
       Uri.parse("$baseUrl/analyze"),
     );
 
+    request.headers.addAll(await _headers(json: false));
     request.fields["userId"] = userId;
     request.files.add(
       await http.MultipartFile.fromPath("image", imageFile.path),
@@ -25,19 +37,23 @@ class FoodScanService {
 
     final streamedResponse = await request.send();
     final response = await http.Response.fromStream(streamedResponse);
+    if (FreeGenerations.isLimitResponse(response)) {
+      throw FreeLimitReached(FreeGenerations.foodScan);
+    }
     final data = jsonDecode(response.body);
 
     if (response.statusCode != 200 || data["success"] != true) {
       throw Exception(data["message"] ?? "Failed to analyze food image");
     }
 
+    FreeGenerations.markUsed(FreeGenerations.foodScan);
     return FoodScanModel.fromJson(data["data"]);
   }
 
   Future<List<FoodScanModel>> getHistory(String userId) async {
     final response = await http.get(
       Uri.parse("$baseUrl/history/$userId"),
-      headers: {"Content-Type": "application/json"},
+      headers: await _headers(),
     );
 
     final data = jsonDecode(response.body);
@@ -57,7 +73,7 @@ class FoodScanService {
   }) async {
     final response = await http.get(
       Uri.parse("$baseUrl/$scanId?userId=$userId"),
-      headers: {"Content-Type": "application/json"},
+      headers: await _headers(),
     );
 
     final data = jsonDecode(response.body);
@@ -75,7 +91,7 @@ class FoodScanService {
   }) async {
     final response = await http.post(
       Uri.parse("$baseUrl/$scanId/confirm"),
-      headers: {"Content-Type": "application/json"},
+      headers: await _headers(),
       body: jsonEncode({"userId": userId}),
     );
 
@@ -94,7 +110,7 @@ class FoodScanService {
   }) async {
     final response = await http.post(
       Uri.parse("$baseUrl/$scanId/add-to-log"),
-      headers: {"Content-Type": "application/json"},
+      headers: await _headers(),
       body: jsonEncode({"userId": userId}),
     );
 
@@ -111,7 +127,7 @@ class FoodScanService {
   }) async {
     final response = await http.delete(
       Uri.parse("$baseUrl/$scanId"),
-      headers: {"Content-Type": "application/json"},
+      headers: await _headers(),
       body: jsonEncode({"userId": userId}),
     );
 

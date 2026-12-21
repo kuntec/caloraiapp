@@ -1,3 +1,4 @@
+import 'package:flutter/foundation.dart';
 import 'dart:async';
 import 'dart:convert';
 import 'dart:io';
@@ -87,9 +88,12 @@ class HttpCall {
 
   /// ✅ Log API responses (for debugging)
   void _logResponse(String method, Uri uri, http.Response response) {
-    // print('[$method] ${uri.toString()} → ${response.statusCode}');
-    if (response.statusCode >= 400) {
-      // print('Response body: ${response.body}');
+    // Debug builds only: say which URL failed and what the server answered.
+    if (kDebugMode && response.statusCode >= 400) {
+      final body = response.body.length > 300
+          ? '${response.body.substring(0, 300)}…'
+          : response.body;
+      debugPrint('[$method] $uri → ${response.statusCode} $body');
     }
   }
 

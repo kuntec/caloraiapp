@@ -2,6 +2,7 @@ import 'dart:convert';
 
 import 'package:calorai/api/api_resources.dart';
 import 'package:calorai/constants/subscription_guard.dart';
+import 'package:calorai/screens/v3/widgets/pro_lock.dart';
 import 'package:calorai/services/analytics_service.dart';
 import 'package:calorai/models/RecentActivityData.dart';
 import 'package:calorai/screens/v3/exercise/v3_exercise_detail.dart';
@@ -285,9 +286,13 @@ class _V3LogExerciseState extends State<V3LogExercise> {
                     child: Column(
                       children: [
                         for (int i = 0; i < _filtered.length; i++) ...[
-                          _ExerciseRow(
-                            item: _filtered[i],
-                            onTap: () => _openExercise(_filtered[i]),
+                          ProLockOverlay(
+                            alignment: Alignment.centerRight,
+                            padding: const EdgeInsets.only(right: 40),
+                            child: _ExerciseRow(
+                              item: _filtered[i],
+                              onTap: () => _openExercise(_filtered[i]),
+                            ),
                           ),
                           if (i < _filtered.length - 1)
                             const Divider(

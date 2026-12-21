@@ -1,3 +1,4 @@
+import 'package:calorai/services/free_generations.dart';
 import 'dart:convert';
 import 'package:calorai/api/api_resources.dart';
 import 'package:calorai/screens/v3/core/v3_theme.dart';
@@ -52,7 +53,16 @@ class _V3BarcodeScanScreenState extends State<V3BarcodeScanScreen> {
     setState(() { _detected = true; _processing = true; });
     _scannerCtrl.stop();
 
-    final product = await _fetchProduct(code);
+    _OffProduct? product;
+    try {
+      product = await _fetchProduct(code);
+    } on FreeLimitReached {
+      // The free barcode scans are used up: the paywall opens, then back to the list.
+      if (!mounted) return;
+      await FreeGenerations.showPaywall(context);
+      if (mounted) Navigator.pop(context);
+      return;
+    }
     if (!mounted) return;
 
     setState(() => _processing = false);
@@ -68,14 +78,18 @@ class _V3BarcodeScanScreenState extends State<V3BarcodeScanScreen> {
   // ── Open Food Facts lookup ────────────────────────────────────────────────
   Future<_OffProduct?> _fetchProduct(String barcode) async {
     try {
-      final uri = Uri.parse(
-        'https://world.openfoodfacts.org/api/v2/product/$barcode.json'
-        '?fields=product_name,brands,nutriments,serving_size,serving_quantity,image_front_thumb_url',
-      );
-      final res = await http.get(uri).timeout(const Duration(seconds: 10));
+      // Through our server (it asks Open Food Facts), so a free try can be counted.
+      final prefs = await SharedPreferences.getInstance();
+      final token = prefs.getString('token') ?? '';
+      final res = await http.get(
+        Uri.parse('${APIResource.BASE_URL}barcode/$barcode'),
+        headers: {'Authorization': 'Bearer $token'},
+      ).timeout(const Duration(seconds: 12));
+      if (FreeGenerations.isLimitResponse(res)) throw FreeLimitReached(FreeGenerations.barcode);
       if (res.statusCode != 200) return null;
       final body = jsonDecode(res.body) as Map<String, dynamic>;
       if ((body['status'] as int? ?? 0) != 1) return null;
+      FreeGenerations.markUsed(FreeGenerations.barcode);
       final p = body['product'] as Map<String, dynamic>? ?? {};
       final n = p['nutriments'] as Map<String, dynamic>? ?? {};
 
@@ -95,6 +109,8 @@ class _V3BarcodeScanScreenState extends State<V3BarcodeScanScreen> {
         servingSize: (p['serving_quantity'] as num?)?.toDouble() ?? 100,
         servingLabel: p['serving_size'] as String? ?? '100g',
       );
+    } on FreeLimitReached {
+      rethrow;
     } catch (_) {
       return null;
     }

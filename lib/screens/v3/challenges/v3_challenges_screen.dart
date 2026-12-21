@@ -1,3 +1,5 @@
+import 'package:calorai/screens/v3/widgets/free_tries_badge.dart';
+import 'package:calorai/services/free_generations.dart';
 import 'dart:convert';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
@@ -166,11 +168,19 @@ class _V3ChallengesScreenState extends State<V3ChallengesScreen>
   }
 
   Future<void> _startChallenge(_Challenge c) async {
+    // 3 free tries (starting or joining), then the paywall (the server keeps the count).
+    if (!await FreeGenerations.checkAndGate(context, FreeGenerations.challenge)) return;
+    if (!mounted) return;
     final r = await http.post(
       Uri.parse('${APIResource.CHALLENGES_START}/${c.id}/start'),
       headers: _headers,
     );
+    if (FreeGenerations.isLimitResponse(r)) {
+      if (mounted) await FreeGenerations.showPaywall(context);
+      return;
+    }
     if (r.statusCode == 200) {
+      FreeGenerations.markUsed(FreeGenerations.challenge);
       final data = jsonDecode(r.body);
       final groupCode = data['groupCode'] as String;
       await _loadAll();
@@ -184,6 +194,8 @@ class _V3ChallengesScreenState extends State<V3ChallengesScreen>
   }
 
   Future<void> _joinByCode() async {
+    if (!await FreeGenerations.checkAndGate(context, FreeGenerations.challenge)) return;
+    if (!mounted) return;
     final ctrl = TextEditingController();
     final code = await showDialog<String>(
       context: context,
@@ -224,7 +236,12 @@ class _V3ChallengesScreenState extends State<V3ChallengesScreen>
       headers: _headers,
       body: jsonEncode({'code': code}),
     );
+    if (FreeGenerations.isLimitResponse(r)) {
+      if (mounted) await FreeGenerations.showPaywall(context);
+      return;
+    }
     if (r.statusCode == 200) {
+      FreeGenerations.markUsed(FreeGenerations.challenge);
       _showSnack('Joined challenge!');
       await Future.wait([_loadAll(), _loadMy()]);
       _tab.animateTo(1);
@@ -294,6 +311,7 @@ class _V3ChallengesScreenState extends State<V3ChallengesScreen>
         elevation: 0,
         title: const Text('Challenges', style: TextStyle(fontWeight: FontWeight.bold)),
         actions: [
+          const Center(child: FreeTriesBadge(feature: FreeGenerations.challenge)),
           TextButton.icon(
             onPressed: _joinByCode,
             icon: const Icon(Icons.qr_code_rounded, color: _green, size: 18),

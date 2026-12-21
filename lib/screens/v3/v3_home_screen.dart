@@ -1,10 +1,19 @@
+import 'package:calorai/screens/v3/widgets/free_tries_badge.dart';
+import 'package:calorai/services/free_generations.dart';
 import 'package:calorai/models/RecentActivityData.dart';
 import 'package:calorai/screens/v3/report/v3_weekly_report_screen.dart';
 import 'package:calorai/screens/v3/challenges/v3_challenges_screen.dart';
+import 'package:calorai/screens/v3/chat/kalo_chat_screen.dart';
+import 'package:calorai/screens/v3/onboarding/flow/kalo_clip.dart';
+import 'package:calorai/screens/v3/widgets/kalo_moment.dart';
+import 'package:calorai/screens/v3/widgets/kalo_mood.dart';
+import 'package:calorai/screens/v3/widgets/kalo_name.dart';
+import 'package:calorai/screens/v3/widgets/kalo_toast.dart';
 import 'package:calorai/screens/v3/v3_all_activities_screen.dart';
 import 'package:calorai/screens/v3/v3_weekly_progress_screen.dart';
 import 'package:intl/intl.dart';
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:calorai/l10n/app_localizations.dart';
 
 import 'state/v3_home_controller.dart';
@@ -23,6 +32,9 @@ class V3HomeScreen extends StatefulWidget {
 
 class V3HomeScreenState extends State<V3HomeScreen> {
   final _ctrl = V3HomeController();
+
+  /// The day the water-goal toast was last shown for.
+  String? _waterToastDay;
 
   /// Called by V3Shell when the user switches back to the Home tab.
   void refresh() => _ctrl.refresh();
@@ -65,6 +77,8 @@ class V3HomeScreenState extends State<V3HomeScreen> {
                     goal: _ctrl.calorieGoal,
                   ),
                   const SizedBox(height: 8),
+                  _askKaloCard(),
+                  const SizedBox(height: 8),
                   V3StepsCard(
                     steps: _ctrl.stepsCount,
                     goal: _ctrl.stepsGoal,
@@ -73,7 +87,7 @@ class V3HomeScreenState extends State<V3HomeScreen> {
                   V3WaterCard(
                     amount: _ctrl.waterMl,
                     goal: _ctrl.waterGoalMl,
-                    onChange: _ctrl.changeWater,
+                    onChange: _changeWater,
                   ),
                   const SizedBox(height: 10),
                   _mealPlanBanner(),
@@ -82,26 +96,42 @@ class V3HomeScreenState extends State<V3HomeScreen> {
                   const SizedBox(height: 8),
                   _challengesBanner(),
                   const SizedBox(height: 7),
-                  _sectionHeader(AppLocalizations.of(context).weeklyProgress, AppLocalizations.of(context).viewAll,
-                      () => Navigator.push(context, MaterialPageRoute(builder: (_) => V3WeeklyProgressScreen(calorieGoal: _ctrl.calorieGoal))),
+                  _sectionHeader(
+                      AppLocalizations.of(context).weeklyProgress,
+                      AppLocalizations.of(context).viewAll,
+                      () => Navigator.push(
+                          context,
+                          MaterialPageRoute(
+                              builder: (_) => V3WeeklyProgressScreen(
+                                  calorieGoal: _ctrl.calorieGoal))),
                       icon: Icons.bar_chart_rounded),
                   const SizedBox(height: 6),
                   V3MiniWeeklyChart(
                     calorieGoal: _ctrl.calorieGoal,
-                    onTap: () => Navigator.push(context, MaterialPageRoute(builder: (_) => V3WeeklyProgressScreen(calorieGoal: _ctrl.calorieGoal))),
+                    onTap: () => Navigator.push(
+                        context,
+                        MaterialPageRoute(
+                            builder: (_) => V3WeeklyProgressScreen(
+                                calorieGoal: _ctrl.calorieGoal))),
                   ),
                   const SizedBox(height: 10),
                   _sectionHeader(
                       AppLocalizations.of(context).recentlyLogged,
                       AppLocalizations.of(context).seeAll,
-                      () => Navigator.push(context, MaterialPageRoute(builder: (_) => V3AllActivitiesScreen(date: DateFormat('yyyy-MM-dd').format(_ctrl.selectedDate))))),
+                      () => Navigator.push(
+                          context,
+                          MaterialPageRoute(
+                              builder: (_) => V3AllActivitiesScreen(
+                                  date: DateFormat('yyyy-MM-dd')
+                                      .format(_ctrl.selectedDate))))),
                   const SizedBox(height: 6),
                   V3Card(
                     child: _ctrl.activities.isEmpty
-                        ? Padding(
-                            padding: EdgeInsets.symmetric(vertical: 8),
-                            child: Text(AppLocalizations.of(context).noMealsLogged,
-                                style: TextStyle(color: v3Muted)),
+                        ? KaloMoment(
+                            card: false,
+                            size: 64,
+                            clip: KaloClip.eating,
+                            message: AppLocalizations.of(context).noMealsLogged,
                           )
                         : Column(
                             children: _ctrl.activities
@@ -156,6 +186,7 @@ class V3HomeScreenState extends State<V3HomeScreen> {
                 ],
               ),
             ),
+            const UpgradeButton(),
             IconButton(
               tooltip: AppLocalizations.of(context).profile,
               onPressed: () => widget.onNavigate('/profile'),
@@ -168,6 +199,71 @@ class V3HomeScreenState extends State<V3HomeScreen> {
             ),
           ],
         ),
+      );
+
+  /// Adds water and celebrates the moment today's goal is reached.
+  void _changeWater(int delta) {
+    final before = _ctrl.waterMl;
+    HapticFeedback.selectionClick();
+    _ctrl.changeWater(delta);
+    final goal = _ctrl.waterGoalMl;
+    final day = DateFormat('yyyy-MM-dd').format(_ctrl.selectedDate);
+    final isToday = day == DateFormat('yyyy-MM-dd').format(_ctrl.today);
+    // Once per day: going under the goal and back over it stays quiet.
+    if (delta > 0 &&
+        before < goal &&
+        _ctrl.waterMl >= goal &&
+        mounted &&
+        isToday &&
+        _waterToastDay != day) {
+      _waterToastDay = day;
+      showKaloToast(
+        context,
+        message: 'Water goal reached! Great job staying hydrated.',
+        clip: KaloClip.drinking,
+        confetti: true,
+      );
+    }
+  }
+
+  // ── Ask the companion ──────────────────────────────────────────────────────
+  Widget _askKaloCard() => ValueListenableBuilder<String>(
+        valueListenable: KaloName.notifier,
+        builder: (context, name, _) {
+          final mood = kaloMoodFor(
+            consumed: _ctrl.caloriesConsumed,
+            goal: _ctrl.calorieGoal,
+            water: _ctrl.waterMl,
+            waterGoal: _ctrl.waterGoalMl,
+          );
+          return GestureDetector(
+            key: const ValueKey('ask-kalo'),
+            onTap: () => Navigator.push(
+              context,
+              MaterialPageRoute(builder: (_) => const KaloChatScreen()),
+            ),
+            child: KaloMoment(
+              clip: mood.clip,
+              title: 'Ask $name',
+              message: mood.message,
+              action: Container(
+                padding:
+                    const EdgeInsets.symmetric(horizontal: 14, vertical: 7),
+                decoration: BoxDecoration(
+                  color: v3Green,
+                  borderRadius: BorderRadius.circular(12),
+                ),
+                child: Text(
+                  'Chat with $name',
+                  style: const TextStyle(
+                      fontSize: 13,
+                      fontWeight: FontWeight.w800,
+                      color: Colors.white),
+                ),
+              ),
+            ),
+          );
+        },
       );
 
   // ── Meal plan banner ───────────────────────────────────────────────────────
@@ -205,7 +301,8 @@ class V3HomeScreenState extends State<V3HomeScreen> {
 
                 // ── Content ───────────────────────────────────────────
                 Padding(
-                  padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 16),
+                  padding:
+                      const EdgeInsets.symmetric(horizontal: 20, vertical: 16),
                   child: Row(
                     children: [
                       // Text side
@@ -215,7 +312,8 @@ class V3HomeScreenState extends State<V3HomeScreen> {
                           mainAxisAlignment: MainAxisAlignment.center,
                           children: [
                             Container(
-                              padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
+                              padding: const EdgeInsets.symmetric(
+                                  horizontal: 8, vertical: 3),
                               decoration: BoxDecoration(
                                 color: v3Green,
                                 borderRadius: BorderRadius.circular(6),
@@ -242,7 +340,8 @@ class V3HomeScreenState extends State<V3HomeScreen> {
                             ),
                             const SizedBox(height: 4),
                             Text(
-                              AppLocalizations.of(context).personalizedForYourGoals,
+                              AppLocalizations.of(context)
+                                  .personalizedForYourGoals,
                               style: TextStyle(
                                 fontSize: 12,
                                 color: Color(0xCCFFFFFF),
@@ -254,7 +353,8 @@ class V3HomeScreenState extends State<V3HomeScreen> {
 
                       // CTA button
                       Container(
-                        padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 9),
+                        padding: const EdgeInsets.symmetric(
+                            horizontal: 14, vertical: 9),
                         decoration: BoxDecoration(
                           color: v3Green,
                           borderRadius: BorderRadius.circular(10),
@@ -319,6 +419,10 @@ class V3HomeScreenState extends State<V3HomeScreen> {
                   ],
                 ),
               ),
+              const Padding(
+                padding: EdgeInsets.only(right: 8),
+                child: FreeTriesBadge(feature: FreeGenerations.weeklyReport, compact: true),
+              ),
               const Icon(Icons.arrow_forward_ios_rounded, color: Colors.white70, size: 14),
             ],
           ),
@@ -359,6 +463,10 @@ class V3HomeScreenState extends State<V3HomeScreen> {
                     Text('Compete with friends on steps, workouts & more', style: TextStyle(color: Colors.white70, fontSize: 12)),
                   ],
                 ),
+              ),
+              const Padding(
+                padding: EdgeInsets.only(right: 8),
+                child: FreeTriesBadge(feature: FreeGenerations.challenge, compact: true),
               ),
               const Icon(Icons.arrow_forward_ios_rounded, color: Colors.white54, size: 14),
             ],
@@ -407,7 +515,9 @@ class V3HomeScreenState extends State<V3HomeScreen> {
               child: (isFood && (item.imageUrl ?? '').isNotEmpty)
                   ? Image.network(
                       item.imageUrl!,
-                      width: 44, height: 44, fit: BoxFit.cover,
+                      width: 44,
+                      height: 44,
+                      fit: BoxFit.cover,
                       errorBuilder: (_, __, ___) => _activityIcon(isFood),
                     )
                   : _activityIcon(isFood),
@@ -439,17 +549,18 @@ class V3HomeScreenState extends State<V3HomeScreen> {
   }
 
   Widget _activityIcon(bool isFood) => Container(
-    width: 44, height: 44,
-    decoration: BoxDecoration(
-      color: isFood ? const Color(0xFFE6F4EE) : const Color(0xFFE8F5E9),
-      borderRadius: BorderRadius.circular(10),
-    ),
-    child: Icon(
-      isFood ? Icons.restaurant_menu_rounded : Icons.directions_run_rounded,
-      color: v3Green,
-      size: 22,
-    ),
-  );
+        width: 44,
+        height: 44,
+        decoration: BoxDecoration(
+          color: isFood ? const Color(0xFFE6F4EE) : const Color(0xFFE8F5E9),
+          borderRadius: BorderRadius.circular(10),
+        ),
+        child: Icon(
+          isFood ? Icons.restaurant_menu_rounded : Icons.directions_run_rounded,
+          color: v3Green,
+          size: 22,
+        ),
+      );
 
   void _openAllMeals() => widget.onNavigate('/food');
 }

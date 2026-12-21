@@ -1,8 +1,14 @@
+import 'package:calorai/screens/v3/paywall_pricing.dart';
 import 'dart:convert';
 
 import 'package:calorai/api/api_resources.dart';
+import 'package:calorai/screens/v3/navigation/v3_shell.dart';
+import 'package:calorai/screens/v3/onboarding/flow/kalo_clip.dart';
+import 'package:calorai/screens/v3/onboarding/flow/kalo_lottie.dart';
+import 'package:calorai/screens/v3/onboarding/flow/profile_mapping.dart';
 import 'package:calorai/services/analytics_service.dart';
 import 'package:flutter/foundation.dart';
+import 'package:calorai/constants/subscription_guard.dart';
 import 'package:flutter/material.dart';
 import 'package:calorai/l10n/app_localizations.dart';
 import 'package:http/http.dart' as http;
@@ -24,6 +30,23 @@ class SubscriptionPage extends StatefulWidget {
     this.isReminder = false,
   });
 
+  /// Leaves the paywall. When it was pushed over the app (from Settings, a
+  /// locked feature...) this just pops back. When it is the ONLY screen (right
+  /// after onboarding, or at start-up with an expired trial, where every other
+  /// route was removed) there is nothing to pop to, so it opens the dashboard.
+  /// [shell] is only for tests.
+  static void leaveToDashboard(BuildContext context, {Widget Function()? shell}) {
+    final navigator = Navigator.of(context);
+    if (navigator.canPop()) {
+      navigator.pop();
+      return;
+    }
+    navigator.pushAndRemoveUntil(
+      MaterialPageRoute(builder: (_) => shell?.call() ?? const V3Shell()),
+      (_) => false,
+    );
+  }
+
   @override
   State<SubscriptionPage> createState() => _SubscriptionPageState();
 }
@@ -38,11 +61,23 @@ class _SubscriptionPageState extends State<SubscriptionPage> {
   bool _restoring = false;
   String? _error;
 
+  /// "Your plan: ..." from onboarding, when there is one.
+  String? _planLine;
+
   @override
   void initState() {
     super.initState();
     _load();
+    _loadPlanLine();
     AnalyticsService.subscriptionViewed(isReminder: widget.isReminder);
+  }
+
+  Future<void> _loadPlanLine() async {
+    try {
+      final prefs = await SharedPreferences.getInstance();
+      final line = savedPlanLine(prefs);
+      if (mounted && line != null) setState(() => _planLine = line);
+    } catch (_) {}
   }
 
   Future<void> _load() async {
@@ -185,6 +220,7 @@ class _SubscriptionPageState extends State<SubscriptionPage> {
 
     // First-time skip: register trial start on the server.
     DateTime? trialExpiry;
+    var trialRunning = true; // false: this email already used its 7 days (deleted account, signed up again)
     try {
       final prefs = await SharedPreferences.getInstance();
       final token = prefs.getString('token') ?? '';
@@ -202,6 +238,7 @@ class _SubscriptionPageState extends State<SubscriptionPage> {
           if (expiryStr != null) {
             trialExpiry = DateTime.tryParse(expiryStr);
           }
+          if (data['isTrialActive'] == false) trialRunning = false;
           // Cache locally as a backup so the app works offline
           await prefs.setString(
               'trialStartDate', data['trialStartDate'] ?? '');
@@ -217,9 +254,11 @@ class _SubscriptionPageState extends State<SubscriptionPage> {
       }
     }
 
+    // The trial is saved now: lock badges that were built earlier must re-check.
+    SubscriptionGuard.changes.value++;
     if (!mounted) return;
-    // Show trial-started dialog before going to dashboard
-    await _showTrialStartedDialog(trialExpiry);
+    // Show trial-started dialog before going to dashboard (not when the trial is already used up)
+    if (trialRunning) await _showTrialStartedDialog(trialExpiry);
     if (mounted) _goToDashboard();
   }
 
@@ -299,12 +338,7 @@ class _SubscriptionPageState extends State<SubscriptionPage> {
     return months[month];
   }
 
-  void _goToDashboard() {
-    // Pop back to V3Shell (subscription is always pushed on top of shell)
-    if (Navigator.canPop(context)) {
-      Navigator.pop(context);
-    }
-  }
+  void _goToDashboard() => SubscriptionPage.leaveToDashboard(context);
 
   void _showSnack(String msg) {
     ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(msg)));
@@ -323,11 +357,7 @@ class _SubscriptionPageState extends State<SubscriptionPage> {
             : IconButton(
                 icon: const Icon(Icons.close, color: Colors.black87),
                 onPressed: () {
-                  if (Navigator.of(context).canPop()) {
-                    Navigator.of(context).pop();
-                  } else {
-                    _goToDashboard();
-                  }
+                  _goToDashboard();
                 },
               ),
         title: Text(AppLocalizations.of(context).premiumTitle, style: TextStyle(color: Colors.black87)),
@@ -363,6 +393,9 @@ class _SubscriptionPageState extends State<SubscriptionPage> {
     }
 
     if (_error != null) {
+      // Emulators have no store, so loading plans always fails there: show the
+      // preview paywall in debug builds so the design can be reviewed.
+      if (kDebugMode) return _buildMockPaywall();
       // Show a friendly message if offerings fail to load
       return Center(
         child: Column(
@@ -379,7 +412,9 @@ class _SubscriptionPageState extends State<SubscriptionPage> {
             ElevatedButton(
               onPressed: _load,
               style: ElevatedButton.styleFrom(
-                  backgroundColor: _primary, foregroundColor: Colors.white),
+                  backgroundColor: _primary,
+                  foregroundColor: Colors.white,
+                  minimumSize: const Size(140, 44)),
               child: Text(AppLocalizations.of(context).retry),
             ),
           ],
@@ -424,36 +459,56 @@ class _SubscriptionPageState extends State<SubscriptionPage> {
             .compareTo(order.indexOf(b.packageType));
       });
 
+    // Worked out from the store's own prices, so it is right for every country.
+    final prices = planPricesOf(packages);
     return _buildPaywall(
       cards: packages
           .map((pkg) => _PackageCard(
                 package: pkg,
                 onTap: _purchasing ? null : () => _purchase(pkg),
                 loading: _purchasing,
+                savingPercent: pkg.packageType == PackageType.annual ? prices.savingPercent : null,
+                perMonthText: pkg.packageType == PackageType.annual ? prices.annualPerMonthText : null,
               ))
           .toList(),
     );
   }
 
+  /// Debug / simulator only: the paywall with made-up prices, to look at the layout.
+  /// `flutter run --dart-define=PAYWALL_PREVIEW_REGION=PK` (or IN) previews the rupee layouts.
+  /// The real paywall never shows these: it shows the prices the store sends for the user's country.
   Widget _buildMockPaywall() {
+    const region = String.fromEnvironment('PAYWALL_PREVIEW_REGION');
+    final (monthlyText, annualText, perMonthText, monthlyValue, annualValue) = switch (region) {
+      'PK' => ('Rs 1,499', 'Rs 9,999', 'Rs 833', 1499.0, 9999.0),
+      'IN' => ('₹399', '₹2,499', '₹208', 399.0, 2499.0),
+      _ => ('\$4.99', '\$29.99', '\$2.50', 4.99, 29.99),
+    };
+    final saving = annualSavingPercent(monthlyPrice: monthlyValue, annualPrice: annualValue);
     return _buildPaywall(
       cards: [
         _MockPackageCard(
           title: 'Monthly',
           description: 'Billed every month',
-          price: '\$4.99',
+          price: monthlyText,
           period: '/ month',
           isYearly: false,
           onTap: () => _showSnack('Purchase unavailable in simulator'),
         ),
         _MockPackageCard(
           title: 'Annual',
-          description: 'Billed once a year — save 50%',
-          price: '\$29.99',
-          period: '/ year',
+          description: saving == null ? 'Billed once a year' : 'Billed once a year · save $saving%',
+          price: annualText,
+          period: '/ year  ≈ $perMonthText / month',
           isYearly: true,
           onTap: () => _showSnack('Purchase unavailable in simulator'),
         ),
+        if (region.isNotEmpty)
+          Padding(
+            padding: const EdgeInsets.only(bottom: 8),
+            child: Text('Preview prices for $region (debug only, not the real prices)',
+                textAlign: TextAlign.center, style: const TextStyle(color: Colors.grey, fontSize: 11)),
+          ),
       ],
     );
   }
@@ -471,6 +526,27 @@ class _SubscriptionPageState extends State<SubscriptionPage> {
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
+          const Center(child: KaloLottie(clip: KaloClip.happy, width: 120)),
+          if (_planLine != null) ...[
+            const SizedBox(height: 4),
+            Center(
+              child: Container(
+                padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 8),
+                decoration: BoxDecoration(
+                  color: const Color(0xFFEAF6F0),
+                  borderRadius: BorderRadius.circular(16),
+                ),
+                child: Text(
+                  _planLine!,
+                  key: const ValueKey('paywall-plan-line'),
+                  textAlign: TextAlign.center,
+                  style: const TextStyle(
+                      fontSize: 13, fontWeight: FontWeight.w800, color: _primary),
+                ),
+              ),
+            ),
+          ],
+          const SizedBox(height: 12),
           Text(
             AppLocalizations.of(context).unlockCaloraiPremium,
             style: TextStyle(fontSize: 22, fontWeight: FontWeight.w800),
@@ -674,9 +750,17 @@ class _PackageCard extends StatelessWidget {
     required this.package,
     required this.onTap,
     required this.loading,
+    this.savingPercent,
+    this.perMonthText,
   });
 
   final Package package;
+
+  /// "Save 33%" on the annual plan, worked out from the store prices.
+  final int? savingPercent;
+
+  /// What the annual price comes to per month, in the store's format.
+  final String? perMonthText;
   final VoidCallback? onTap;
   final bool loading;
 
@@ -729,7 +813,12 @@ class _PackageCard extends StatelessWidget {
                   ],
                   const SizedBox(height: 4),
                   Text(
-                    package.storeProduct.description,
+                    // The store's description may carry a saving written for one currency;
+                    // with a computed saving, the paywall says it itself.
+                    savingPercent != null && _isYearly
+                        ? 'Billed once a year · save $savingPercent%'
+                        : package.storeProduct.description,
+                    key: const ValueKey('plan-description'),
                     style: const TextStyle(color: Colors.grey, fontSize: 12),
                   ),
                 ],
@@ -749,6 +838,12 @@ class _PackageCard extends StatelessWidget {
                   _isYearly ? '/ year' : '/ month',
                   style: const TextStyle(color: Colors.grey, fontSize: 12),
                 ),
+                if (_isYearly && perMonthText != null)
+                  Text(
+                    '≈ $perMonthText / month',
+                    key: const ValueKey('plan-per-month'),
+                    style: const TextStyle(color: Colors.grey, fontSize: 11),
+                  ),
               ],
             ),
           ],

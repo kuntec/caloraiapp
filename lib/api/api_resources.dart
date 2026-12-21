@@ -1,6 +1,6 @@
 class APIResource {
   static const String BASE_URL =
-      "https://calroai-backend-production.up.railway.app/api/";
+      "https://calorai-app-backend-production.up.railway.app/api/";
 
   // ── Auth ──────────────────────────────────────────────────────────────────
   static const String LOGIN = "${BASE_URL}auth/login";

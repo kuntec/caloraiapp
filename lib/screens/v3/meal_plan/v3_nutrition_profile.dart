@@ -1,7 +1,9 @@
 import 'package:calorai/api/api_call.dart';
-import 'package:calorai/models/UserRegisterData.dart';
 import 'package:calorai/screens/meal_plan/models/nutrition_profile_model.dart';
+import 'package:calorai/screens/meal_plan/nutrition_prefill.dart';
+import 'package:calorai/screens/v3/onboarding/onboarding_preferences.dart';
 import 'package:calorai/screens/meal_plan/services/meal_plan_service.dart';
+import 'package:calorai/services/free_generations.dart';
 import 'package:calorai/screens/v3/meal_plan/v3_meal_plan_generated.dart';
 import 'package:flutter/material.dart';
 import 'package:calorai/l10n/app_localizations.dart';
@@ -69,25 +71,64 @@ class _V3NutritionProfileState extends State<V3NutritionProfile> {
     super.dispose();
   }
 
+  /// Fills the form from what the app already knows: the profile saved last
+  /// time, else the account (gender, age, height, weight, goal...) and the
+  /// onboarding answers (diet, allergies, meals a day). The user can change
+  /// anything; nothing is sent until they press the button.
   Future<void> _loadProfile() async {
     setState(() => isLoading = true);
-    final prefs = await SharedPreferences.getInstance();
-    final email = prefs.getString('email');
-    final uid   = prefs.getString('uid');
-    if (email != null && uid != null) {
-      try {
-        final data = await ApiCall().login(email, uid);
-        if (data.status && data.user?.profile != null) {
-          final p = data.user!.profile!;
-          heightController.text = p.heightCm.toString();
-          weightController.text = p.weightKg.toString();
-          goal          = p.goalType;
-          activityLevel = p.activityLevel;
-          gender        = p.gender.toString();
+    try {
+      final prefs = await SharedPreferences.getInstance();
+      final token = prefs.getString('token') ?? '';
+      Map<String, dynamic>? account;
+      if (token.isNotEmpty) {
+        final me = await ApiCall().getMe(token);
+        final p = me.user?.profile;
+        if (p != null) {
+          account = {
+            'gender': p.gender,
+            'dateOfBirth': p.dateOfBirth,
+            'heightCm': p.heightCm,
+            'weightKg': p.weightKg,
+            'targetWeightKg': p.weightGoal?.targetWeightKg,
+            'activityLevel': p.activityLevel,
+            'goalType': p.goalType,
+          };
         }
-      } catch (_) {}
+      }
+      final onboarding = await OnboardingPreferences.load();
+      final fill = buildNutritionPrefill(
+        account: account,
+        onboardingDiet: onboarding?.dietType ?? '',
+        onboardingAllergies: onboarding?.allergies ?? const [],
+        onboardingMeals: onboarding?.mealsPerDay ?? 0,
+      );
+      _apply(fill);
+    } catch (_) {
+      // Pre-filling is a convenience: the form still works empty.
     }
     if (mounted) setState(() => isLoading = false);
+  }
+
+  void _apply(NutritionPrefill f) {
+    String text(num? n) => n == null ? '' : (n == n.roundToDouble() ? n.toInt().toString() : n.toString());
+    if (f.age != null) ageController.text = '${f.age}';
+    if (f.heightCm != null) heightController.text = text(f.heightCm);
+    if (f.weightKg != null) weightController.text = text(f.weightKg);
+    if (f.targetWeightKg != null) targetWeightController.text = text(f.targetWeightKg);
+    if (f.cuisine.isNotEmpty) cuisineController.text = f.cuisine;
+    if (f.allergies.isNotEmpty) allergiesController.text = f.allergies;
+    if (f.excludedFoods.isNotEmpty) excludedFoodsController.text = f.excludedFoods;
+    if (f.notes.isNotEmpty) notesController.text = f.notes;
+    if (!mounted) return;
+    setState(() {
+      gender = f.gender ?? gender;
+      activityLevel = f.activityLevel ?? activityLevel;
+      goal = f.goal ?? goal;
+      dietType = f.dietType ?? dietType;
+      halalRequired = f.halalRequired ?? halalRequired;
+      mealsPerDay = f.mealsPerDay ?? mealsPerDay;
+    });
   }
 
   List<String> _splitComma(String v) =>
@@ -127,11 +168,15 @@ class _V3NutritionProfileState extends State<V3NutritionProfile> {
         context,
         MaterialPageRoute(builder: (_) => V3MealPlanGenerated(plan: plan)),
       );
+    } on FreeLimitReached {
+      // The free tries are used up: the paywall opens.
+      if (mounted) await FreeGenerations.showPaywall(context);
     } catch (e) {
       if (!mounted) return;
       ScaffoldMessenger.of(context).showSnackBar(
         SnackBar(
-          content: Text(e.toString()),
+          // "Exception: " is a code detail, not for the user.
+          content: Text(e.toString().replaceFirst('Exception: ', '')),
           backgroundColor: Colors.red.shade700,
         ),
       );

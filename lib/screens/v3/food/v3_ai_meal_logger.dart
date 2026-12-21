@@ -1,3 +1,5 @@
+import 'package:calorai/services/free_generations.dart';
+import 'package:calorai/screens/v3/widgets/free_tries_badge.dart';
 import 'dart:convert';
 import 'dart:typed_data';
 
@@ -224,6 +226,13 @@ class _V3AiMealLoggerScreenState extends State<V3AiMealLoggerScreen> {
       // Remove thinking bubble
       setState(() => _messages.removeLast());
 
+      if (FreeGenerations.isLimitResponse(response)) {
+        // The free tries are used up: the paywall opens.
+        setState(() => _isSending = false);
+        await FreeGenerations.showPaywall(context);
+        return;
+      }
+
       if (response.statusCode == 200) {
         final json = jsonDecode(response.body) as Map<String, dynamic>;
         final data = json['data'] as Map<String, dynamic>?;
@@ -234,6 +243,7 @@ class _V3AiMealLoggerScreenState extends State<V3AiMealLoggerScreen> {
           'content': text.isNotEmpty ? text : '[image uploaded]',
         });
 
+        if (data?['not_food'] != true) FreeGenerations.markUsed(FreeGenerations.aiMealLogger);
         if (data?['not_food'] == true) {
           // AI refused — not food related
           _history.add({'role': 'assistant', 'content': jsonEncode(data)});
@@ -496,6 +506,13 @@ class _V3AiMealLoggerScreenState extends State<V3AiMealLoggerScreen> {
             ),
           ],
         ),
+        // How many free tries are left (the PRO lock when none).
+        actions: const [
+          Padding(
+            padding: EdgeInsets.only(right: 14),
+            child: Center(child: FreeTriesBadge(feature: FreeGenerations.aiMealLogger)),
+          ),
+        ],
       ),
       body: SafeArea(
         child: Column(
